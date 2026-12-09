@@ -44,11 +44,9 @@ Se (nNumOrcTela = 0)
 
   aTipFatOrc = "N";
   nCliConOrc = 0;
-  nRepCabOrc = USU_T119OCT_USU_CODREP;
+  nRepCabOrc = 1;
   Se (nCodRepLogado > 0)
     nRepCabOrc = nCodRepLogado;
-  Se (nRepCabOrc <= 0)
-    Mensagem(Erro, "Informe o vendedor antes de iniciar o orçamento.");
 
   aCodMoe = "";
   SQL_Criar(aCurMoeOrc);
