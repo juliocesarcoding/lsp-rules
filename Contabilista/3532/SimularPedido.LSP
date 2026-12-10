@@ -1,4 +1,29 @@
 Definir interno.com.senior.g5.co.mcm.ven.pedidos.SimularPedidos_2 wsSim;
+/* Variaveis originais por item, indexadas de 1 a 100 (somente em memoria). */
+Definir Tabela itensOriginais[100] =
+{
+  Numero nItemSeqIpd;
+  Alfa aItemCodPro[250];
+  Alfa aItemCodDer[250];
+  Alfa aItemTnsPro[250];
+  Alfa aItemCodDep[250];
+  Alfa aItemCodTpr[250];
+  Numero nItemQtdPed;
+  Numero nItemPreUni;
+  Alfa aItemPedCli[250];
+  Alfa aItemSeqPcl[250];
+  Alfa aItemCplIpd[250];
+  Data dItemDatEnt;
+  Numero nItemPerDsc;
+  Numero nItemPerOfe;
+  Numero nItemPerAcr;
+  Alfa aItemCodStr[250];
+  Alfa aItemUniMed[250];
+};
+Definir Funcao lerItemSim();
+Definir Numero nPosItemSim;
+Definir Alfa aCampoItemAlterado;
+Definir Alfa aSeqItemAlterado;
 Definir Numero nItemSeqIpd;
 Definir Alfa aItemCodPro;
 Definir Alfa aItemCodDer;
@@ -463,23 +488,30 @@ nQtd = 0;
 curIte.AbrirCursor();
 Enquanto (curIte.Achou)
 {
-  nItemSeqIpd = curIte.USU_SEQIPD;
-  aItemCodPro = curIte.USU_CODPRO;
-  aItemCodDer = curIte.USU_CODDER;
-  aItemTnsPro = curIte.USU_TNSPRO;
-  aItemCodDep = curIte.USU_CODDEP;
-  aItemCodTpr = curIte.USU_CODTPR;
-  nItemQtdPed = curIte.USU_QTDORC;
-  nItemPreUni = curIte.USU_PREUNI;
-  aItemPedCli = curIte.USU_ORCCLI;
-  aItemSeqPcl = curIte.USU_SEQPCL;
-  aItemCplIpd = curIte.USU_CPLIPC;
-  dItemDatEnt = curIte.USU_DATENT;
-  nItemPerDsc = curIte.USU_PERDSC;
-  nItemPerOfe = curIte.USU_PEROFE;
-  nItemPerAcr = curIte.USU_PERACR;
-  aItemCodStr = curIte.USU_CODSTR;
-  aItemUniMed = curIte.USU_UNIMED;
+  Se (nQtd >= 100)
+  {
+    curIte.FecharCursor();
+    Mensagem(Erro, "A simulacao suporta ate 100 itens por orcamento.");
+  }
+  nPosItemSim = nQtd + 1;
+  lerItemSim();
+  itensOriginais[nPosItemSim].nItemSeqIpd = nItemSeqIpd;
+  itensOriginais[nPosItemSim].aItemCodPro = aItemCodPro;
+  itensOriginais[nPosItemSim].aItemCodDer = aItemCodDer;
+  itensOriginais[nPosItemSim].aItemTnsPro = aItemTnsPro;
+  itensOriginais[nPosItemSim].aItemCodDep = aItemCodDep;
+  itensOriginais[nPosItemSim].aItemCodTpr = aItemCodTpr;
+  itensOriginais[nPosItemSim].nItemQtdPed = nItemQtdPed;
+  itensOriginais[nPosItemSim].nItemPreUni = nItemPreUni;
+  itensOriginais[nPosItemSim].aItemPedCli = aItemPedCli;
+  itensOriginais[nPosItemSim].aItemSeqPcl = aItemSeqPcl;
+  itensOriginais[nPosItemSim].aItemCplIpd = aItemCplIpd;
+  itensOriginais[nPosItemSim].dItemDatEnt = dItemDatEnt;
+  itensOriginais[nPosItemSim].nItemPerDsc = nItemPerDsc;
+  itensOriginais[nPosItemSim].nItemPerOfe = nItemPerOfe;
+  itensOriginais[nPosItemSim].nItemPerAcr = nItemPerAcr;
+  itensOriginais[nPosItemSim].aItemCodStr = aItemCodStr;
+  itensOriginais[nPosItemSim].aItemUniMed = aItemUniMed;
 
   wsSim.pedido.itemProduto.CriarLinha();
   wsSim.pedido.itemProduto.seqIpd = nItemSeqIpd;
@@ -727,6 +759,7 @@ Se (nErro = 0)
 Se (nErro = 0)
 {
   nIndice = 0;
+  aErro = "";
   curIte.AbrirCursor();
   Enquanto ((curIte.Achou) e (nErro = 0))
   {
@@ -734,41 +767,50 @@ Se (nErro = 0)
       nErro = 1;
     Senao
     {
-      wsSim.pedido.itemProduto.LinhaAtual = nIndice;
-      Se (curIte.USU_SEQIPD <> wsSim.pedido.itemProduto.seqIpd)
+      nPosItemSim = nIndice + 1;
+      lerItemSim();
+      aCampoItemAlterado = "";
+      Se ((nItemSeqIpd <> itensOriginais[nPosItemSim].nItemSeqIpd) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_SEQIPD";
+      Se ((aItemCodPro <> itensOriginais[nPosItemSim].aItemCodPro) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_CODPRO";
+      Se ((aItemCodDer <> itensOriginais[nPosItemSim].aItemCodDer) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_CODDER";
+      Se ((aItemTnsPro <> itensOriginais[nPosItemSim].aItemTnsPro) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_TNSPRO";
+      Se ((aItemCodDep <> itensOriginais[nPosItemSim].aItemCodDep) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_CODDEP";
+      Se ((aItemCodTpr <> itensOriginais[nPosItemSim].aItemCodTpr) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_CODTPR";
+      Se ((nItemQtdPed <> itensOriginais[nPosItemSim].nItemQtdPed) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_QTDORC";
+      Se ((nItemPreUni <> itensOriginais[nPosItemSim].nItemPreUni) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_PREUNI";
+      Se ((aItemPedCli <> itensOriginais[nPosItemSim].aItemPedCli) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_ORCCLI";
+      Se ((aItemSeqPcl <> itensOriginais[nPosItemSim].aItemSeqPcl) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_SEQPCL";
+      Se ((aItemCplIpd <> itensOriginais[nPosItemSim].aItemCplIpd) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_CPLIPC";
+      Se ((dItemDatEnt <> itensOriginais[nPosItemSim].dItemDatEnt) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_DATENT";
+      Se ((nItemPerDsc <> itensOriginais[nPosItemSim].nItemPerDsc) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_PERDSC";
+      Se ((nItemPerOfe <> itensOriginais[nPosItemSim].nItemPerOfe) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_PEROFE";
+      Se ((nItemPerAcr <> itensOriginais[nPosItemSim].nItemPerAcr) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_PERACR";
+      Se ((aItemCodStr <> itensOriginais[nPosItemSim].aItemCodStr) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_CODSTR";
+      Se ((aItemUniMed <> itensOriginais[nPosItemSim].aItemUniMed) e (aCampoItemAlterado = ""))
+        aCampoItemAlterado = "USU_UNIMED";
+      Se (aCampoItemAlterado <> "")
+      {
         nErro = 1;
-      Se (curIte.USU_CODPRO <> wsSim.pedido.itemProduto.codPro)
-        nErro = 1;
-      Se (curIte.USU_CODDER <> wsSim.pedido.itemProduto.codDer)
-        nErro = 1;
-      Se (curIte.USU_TNSPRO <> wsSim.pedido.itemProduto.tnsPro)
-        nErro = 1;
-      Se (curIte.USU_CODDEP <> wsSim.pedido.itemProduto.codDep)
-        nErro = 1;
-      Se (curIte.USU_CODTPR <> wsSim.pedido.itemProduto.codTpr)
-        nErro = 1;
-      Se (curIte.USU_QTDORC <> wsSim.pedido.itemProduto.qtdPed)
-        nErro = 1;
-      Se (curIte.USU_PREUNI <> wsSim.pedido.itemProduto.preUni)
-        nErro = 1;
-      Se (curIte.USU_ORCCLI <> wsSim.pedido.itemProduto.pedCli)
-        nErro = 1;
-      Se (curIte.USU_SEQPCL <> wsSim.pedido.itemProduto.seqPcl)
-        nErro = 1;
-      Se (curIte.USU_CPLIPC <> wsSim.pedido.itemProduto.cplIpd)
-        nErro = 1;
-      Se (curIte.USU_DATENT <> wsSim.pedido.itemProduto.datEnt)
-        nErro = 1;
-      Se (curIte.USU_PERDSC <> wsSim.pedido.itemProduto.perDsc)
-        nErro = 1;
-      Se (curIte.USU_PEROFE <> wsSim.pedido.itemProduto.perOfe)
-        nErro = 1;
-      Se (curIte.USU_PERACR <> wsSim.pedido.itemProduto.perAcr)
-        nErro = 1;
-      Se (curIte.USU_CODSTR <> wsSim.pedido.itemProduto.codStr)
-        nErro = 1;
-      Se (curIte.USU_UNIMED <> wsSim.pedido.itemProduto.uniMed)
-        nErro = 1;
+        IntParaAlfa(nItemSeqIpd, aSeqItemAlterado);
+        LimpaEspacos(aSeqItemAlterado);
+        aErro = "O item " + aSeqItemAlterado + " mudou no campo " + aCampoItemAlterado + ". Atualize a grid e simule novamente.";
+      }
     }
     nIndice++;
     curIte.Proximo();
@@ -777,14 +819,15 @@ Se (nErro = 0)
   Se ((nErro <> 0) ou (nIndice <> nQtd))
   {
     nErro = 1;
-    aErro = "Os itens mudaram durante a simulação. Atualize a grid e simule novamente.";
+    Se (aErro = "" )
+      aErro = "A quantidade de itens mudou durante a simulacao. Atualize a grid e simule novamente.";
   }
 }
 nIndice = 0;
 Enquanto ((nIndice < nQtd) e (nErro = 0))
 {
-  wsSim.pedido.itemProduto.LinhaAtual = nIndice;
-  nSeqIpd = wsSim.pedido.itemProduto.seqIpd;
+  nPosItemSim = nIndice + 1;
+  nSeqIpd = itensOriginais[nPosItemSim].nItemSeqIpd;
   nAchou = 0;
   nBusca = 0;
   Enquanto (nBusca < nQtd)
@@ -793,7 +836,7 @@ Enquanto ((nIndice < nQtd) e (nErro = 0))
     Se (wsSim.retornoPedido.retornoItemProduto.seqIpd = nSeqIpd)
     {
       nAchou++;
-      Se ((wsSim.retornoPedido.retornoItemProduto.codEmp <> nCodEmp) ou (wsSim.retornoPedido.retornoItemProduto.codFil <> nCodFil) ou (wsSim.retornoPedido.retornoItemProduto.codPro <> wsSim.pedido.itemProduto.codPro))
+      Se ((wsSim.retornoPedido.retornoItemProduto.codEmp <> nCodEmp) ou (wsSim.retornoPedido.retornoItemProduto.codFil <> nCodFil) ou (wsSim.retornoPedido.retornoItemProduto.codPro <> itensOriginais[nPosItemSim].aItemCodPro))
       {
         nErro = 1;
         aErro = "Chave ou produto divergente no retorno da simulação.";
@@ -1248,4 +1291,36 @@ Funcao registrarRetornoSim();
       aFalhasSim = aFalhasSim + aQuebra;
     aFalhasSim = aFalhasSim + aGrupoRet + " " + aIdRet + ": " + aTextoRet;
   }
+}
+
+/* Mesma leitura e normalizacao antes e depois da chamada ao webservice. */
+Funcao lerItemSim();
+{
+  nItemSeqIpd = curIte.USU_SEQIPD;
+  aItemCodPro = curIte.USU_CODPRO;
+  aItemCodDer = curIte.USU_CODDER;
+  aItemTnsPro = curIte.USU_TNSPRO;
+  aItemCodDep = curIte.USU_CODDEP;
+  aItemCodTpr = curIte.USU_CODTPR;
+  nItemQtdPed = curIte.USU_QTDORC;
+  nItemPreUni = curIte.USU_PREUNI;
+  aItemPedCli = curIte.USU_ORCCLI;
+  aItemSeqPcl = curIte.USU_SEQPCL;
+  aItemCplIpd = curIte.USU_CPLIPC;
+  dItemDatEnt = curIte.USU_DATENT;
+  nItemPerDsc = curIte.USU_PERDSC;
+  nItemPerOfe = curIte.USU_PEROFE;
+  nItemPerAcr = curIte.USU_PERACR;
+  aItemCodStr = curIte.USU_CODSTR;
+  aItemUniMed = curIte.USU_UNIMED;
+  LimpaEspacos(aItemCodPro);
+  LimpaEspacos(aItemCodDer);
+  LimpaEspacos(aItemTnsPro);
+  LimpaEspacos(aItemCodDep);
+  LimpaEspacos(aItemCodTpr);
+  LimpaEspacos(aItemPedCli);
+  LimpaEspacos(aItemSeqPcl);
+  LimpaEspacos(aItemCplIpd);
+  LimpaEspacos(aItemCodStr);
+  LimpaEspacos(aItemUniMed);
 }

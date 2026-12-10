@@ -1,0 +1,21 @@
+"USU_CODEMP";"USU_CODFIL";"USU_CHVORI";"USU_TIPMEM";"USU_SEQMEM";"USU_NOMFAT";"USU_ALQFAT";"USU_VLRFAT";"USU_BASCAL"
+1;4;"1746|1";Pedido;1;Preço de Custo;0;30.12;0
+1;4;"1746|1";Pedido;2;Total Custos;2;60.24;30.12
+1;4;"1746|1";Pedido;3;Valor Venda;2;119.8;59.9
+1;4;"1746|1";Pedido;4;ICMS;0;20.37;0
+1;4;"1746|1";Pedido;5;PIS;0;1.64;0
+1;4;"1746|1";Pedido;6;COFINS;0;7.56;0
+1;4;"1746|1";Pedido;7;Total Impostos;0;29.57;0
+1;4;"1746|1";Pedido;8;Total Custo;0;89.81;0
+1;4;"1746|1";Pedido;9;Margem Líquida;0;29.99;0
+1;4;"1746|1";Pedido;10;Margem Por item;2;14.99;29.99
+1;4;"1746|1";Pedido;11;Resultado Margem -----------------------;119.8;25.03;29.99
+1;1;"168765|9";Pedido;1;Prazo Médio;0;34;0
+1;1;"168765|9";Pedido;2;Taxa Financeira por Dia;30;0.043;1.3
+1;1;"168765|9";Pedido;3;Tx. Financ. * Prazo Médio;34;1.473;0.043
+1;1;"168765|9";Pedido;4;Preço de Custo;0;4.8466;0
+1;1;"168765|9";Pedido;5;Total Custos;10;48.4664;4.8466
+1;1;"168765|9";Pedido;6;Valor Venda;10;69;6.9
+1;1;"168765|9";Pedido;7;Valor Taxa Financeira;1.473;1.02;69.29
+1;1;"168765|9";Pedido;8;PIS;0;1.14;0
+1;1;"168765|9";Pedido;9;COFINS;0;5.24;0
