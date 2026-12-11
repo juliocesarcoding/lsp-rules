@@ -1,0 +1,75 @@
+oa tarde @Cezar Girelli ,
+
+Conforme informado via call, segue levantamento do que precisa ser feito na tela de pedidos da contabilista. 
+
+Em anexo, está o levantamento de como funciona atualmente e por qual motivo devemos mudar o comportamento. 
+
+Também no anexo está o que foi feito até agora e qual tempo gasto até aqui e qual tempo restante temos, assim como, o tempo necessário para novo escopo, conforme abaixo. 
+
+Escopo: 
+
+·         Criar uma tabela de orçamentos que tenha exatamente os mesmos campos do pedido, reaproveitar o que já foi criado no CBDS do cliente;
+
+·         Crar uma tabela de itens do orçamento que tenha os mesmos campos dos itens de pedido, reaproveitar o que já foi criado no CBDS;
+
+·         Criar uma tabela de observações que tenha os mesmos campos da tabela de observações do pedido, simulando as mesmas aprovações que ocorrem no pedido;
+
+·         Criar uma tabela de fila de integração de pedidos, onde será responsável por armazenar os pedidos que foram gerados via processo automático;
+
+·         Criar um webservice que equipare os dados do orçamento com os dados do pedido sempre mantendo o pedido como majoritário;
+
+·         Criar uma tabela de cotação de fretes assim como é feito para pedidos;
+
+·         Criar uma tabela de itens do carrinho, reaproveitar o que foi criado no CBDS ;
+
+·         Criar uma tabela de cabeçalho de configuração de transportadora por empresa;
+
+·         Criar uma tabela de configuração de exclusão de transportadora para evitar códigos dentro de regras;
+
+·         Criar uma tela de configuração de exclusão de transportadora, onde a chave será empresa e a grid será a tabela  de configuração de exclusão para evitar codigos e edições futuras onde o proprio cliente possa informar ;
+
+·         Criar uma tabela de configuração de integração de cotação de frete para informar o TOKEN e URL de integração com Lincros para evitar códigos dentro de regras
+
+·         Criar a tela desta tabela de configuração da Lincros
+
+·         Criar um webservice  de aprovação de orçamento que receba a área e realize a aprovação correspondente, desde que ela exista e seja válida no sistema. Concentrar as aprovações nesse serviço, evitando um webservice separado para cada área.
+
+·         Reproduzir os critérios de aprovação hoje consultados na USU_VDETPED. Para o financeiro, considera a área FIN, SITOBS igual a G e APRRPR igual a N, nos orçamentos
+
+·         Considerar também os critérios de situação e aprovação utilizados no campo STATUS dessa view USU_TDETPED. 
+
+·         Criar um webservice separado para validar no orçamento as condições de pagamento previstas na USU_TFPGCPGTRA. 
+
+·         Criar um webservice separado para validar a rota de entrega do orçamento. Reutilizar o campo USU_CODROE da tabela de CEP no novo processo. 
+
+·         Preservar a diferença da venda rápida, que segue para aprovação sem o cálculo de frete descrito para a venda normal. 
+
+·         Criar outro webservice para sugerir transações com base nos dados do orçamento. 
+
+·         Criar um serviço de cálculo de margem voltado ao orçamento;
+
+·         Reutilizar as taxas configuradas nas formas de pagamento e os critérios de quantidade considerados no cálculo atual.
+
+·         Atualizar a margem absoluta do orçamento em tempo real, mantendo o novo serviço restrito à atualização do orçamento.
+
+·         Criar a tabela de cotação de frete para o orçamento.
+
+·         Criar um webservice separado consultar e gravar os dados do orçamento nos locais correspondentes para cotação de fretes
+
+·         Criar um webservice de validação  de transbike específico para o orçamento.
+
+·         Confirmar com os usuários se os pedidos do Magento são finalizados ou editados na tela;
+
+·         Para disponibilizar esses registros na nova tela de orçamento, adaptar a integração do Magento para gerar um orçamento com os dados que hoje formam o pedido. 
+
+·         Confirmar se o ID Magento precisa ser exibido na nova tela e, nesse caso, prever sua replicação.
+
+·         Tratar o cenário dos pedidos do Magento que não possuem orçamento correspondente.
+
+·         Criar uma tela de orçamento, que tenha o mesmo layout da tela de pedidos atuais e que nela seja possível inserir um orçamento sem dificuldade e implementar regras listadas no escopo;
+
+·         Criar tela de venda rápida, identica á existente para pedidos, mas para orçamentos
+
+·         Criar um webservice que utilize a porta SimularPedidos, passando todos os dados correspondentes do orçamento para simular a criação do pedido e gravar nas tabelas de orçamento;
+
+·         Testes  

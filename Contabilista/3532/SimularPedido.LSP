@@ -1,3 +1,20 @@
+/*
+  Chamado: 3532
+  Alteracao: 10/12/2026
+  Contexto: acao SGI SimularPedido.
+  Salvar a edicao da tela antes de ler os dados para simulacao.
+  Integracao da margem apos gravar os valores simulados.
+  Barra de progresso por etapa, com fechamento nos erros tratados.
+  Porta: interno.com.senior.cwb.precificacao.calculaMargemOrcamento.
+  Integracao pendente de compilacao e homologacao no Senior.
+*/
+Definir interno.com.senior.cwb.orcamento.calculaMargemOrcamento wsMar;
+Definir Funcao invalidarMargem();
+Definir Funcao calcularMargemOrc();
+Definir Funcao encerrarProgresso();
+Definir Numero nBarra;
+Definir Alfa aChvMar;
+Definir Alfa aErroMar;
 Definir interno.com.senior.g5.co.mcm.ven.pedidos.SimularPedidos_2 wsSim;
 /* Variaveis originais por item, indexadas de 1 a 100 (somente em memoria). */
 Definir Tabela itensOriginais[100] =
@@ -375,7 +392,12 @@ nCodEmp = USU_T119OCT_USU_CODEMP;
 nCodFil = USU_T119OCT_USU_CODFIL;
 nNumOrc = USU_T119OCT_USU_NUMORC;
 Se ((nCodEmp <= 0) ou (nCodFil <= 0) ou (nNumOrc <= 0))
+{
   Mensagem(Erro, "Selecione um orçamento gravado.");
+}
+/* Simular Alterar antes das consultas, da barra e da transacao da regra. */
+InserirValoresSGI();
+
 curCab.SQL "SELECT USU_CODEMP, USU_CODFIL, USU_CODCLI, USU_TIPPED, USU_TNSPRO, USU_CODREP, \
                 USU_CODCPG, USU_CODFPG, USU_DATEMI, USU_HOREMI, USU_DATPRV, USU_SEQENT, \
                 USU_CODTRA, USU_CIFFOB, USU_SOMFRE, USU_VLRFRE, USU_VLRFRD, USU_VLRSEG, \
@@ -439,6 +461,9 @@ aTipFat = curCab.USU_TIPFAT;
 aResEst = curCab.USU_RESEST;
 curCab.FecharCursor();
 
+IniciaBarraProgresso(3);
+nBarra = 1;
+AtualizaBarraProgresso("Simulacao do Orcamento", "Preparando os itens", "SIM", 3);
 wsSim.pedido.CriarLinha();
 wsSim.pedido.codEmp = nCabCodEmp;
 wsSim.pedido.codFil = nCabCodFil;
@@ -491,6 +516,7 @@ Enquanto (curIte.Achou)
   Se (nQtd >= 100)
   {
     curIte.FecharCursor();
+    encerrarProgresso();
     Mensagem(Erro, "A simulacao suporta ate 100 itens por orcamento.");
   }
   nPosItemSim = nQtd + 1;
@@ -537,10 +563,15 @@ Enquanto (curIte.Achou)
 }
 curIte.FecharCursor();
 Se (nQtd = 0)
+{
+  encerrarProgresso();
   Mensagem(Erro, "Inclua um produto antes de simular.");
+}
 
+AtualizaBarraProgresso("Simulacao do Orcamento", "Aguardando simulacao", "SIM", 2);
 wsSim.ModoExecucao = 2;
 wsSim.Executar();
+AtualizaBarraProgresso("Simulacao do Orcamento", "Conferindo o retorno", "SIM", 2);
 aErroExec = wsSim.erroExecucao;
 aMsgGeral = wsSim.mensagemRetorno;
 LimpaEspacos(aErroExec);
@@ -639,13 +670,20 @@ Se (nErroSim <> 0)
     aFalhasSim = aFalhasSim + aQuebra + aMsgGeral;
   Se (aFalhasSim = "")
     aFalhasSim = "A simulação falhou sem mensagem de retorno.";
+  encerrarProgresso();
   Mensagem(Erro, aFalhasSim);
 }
 Se (wsSim.retornoPedido.qtdLinhas <> 1)
+{
+  encerrarProgresso();
   Mensagem(Erro, "A simulação deve retornar exatamente um cabeçalho.");
+}
 wsSim.retornoPedido.LinhaAtual = 0;
 Se ((wsSim.retornoPedido.codEmp <> nCodEmp) ou (wsSim.retornoPedido.codFil <> nCodFil) ou (wsSim.retornoPedido.retornoItemProduto.qtdLinhas <> nQtd))
+{
+  encerrarProgresso();
   Mensagem(Erro, "A empresa, a filial ou a quantidade de itens retornados diverge do orçamento.");
+}
 
 nQtdPar = wsSim.retornoPedido.retornoParcela.qtdLinhas;
 nIdxPar = 0;
@@ -655,18 +693,25 @@ Enquanto (nIdxPar < nQtdPar)
   wsSim.retornoPedido.retornoParcela.LinhaAtual = nIdxPar;
   nSeqPar = wsSim.retornoPedido.retornoParcela.seqPar;
   Se ((nSeqPar <= 0) ou (nSeqPar > 999) ou (wsSim.retornoPedido.retornoParcela.codEmp <> nCodEmp) ou (wsSim.retornoPedido.retornoParcela.codFil <> nCodFil))
+  {
+    encerrarProgresso();
     Mensagem(Erro, "Chave inválida no retorno das parcelas.");
+  }
   IntParaAlfa(nSeqPar, aSeqPar);
   LimpaEspacos(aSeqPar);
   aSeqPar = "|" + aSeqPar + "|";
   PosicaoAlfa(aSeqPar, aSeqsPar, nPosPar);
   Se (nPosPar > 0)
+  {
+    encerrarProgresso();
     Mensagem(Erro, "A simulação retornou uma sequência de parcela repetida.");
+  }
   aSeqsPar = aSeqsPar + aSeqPar;
   nIdxPar++;
 }
 
 nErro = 0;
+AtualizaBarraProgresso("Simulacao do Orcamento", "Gravando a simulacao", "SIM", 2);
 IniciarTransacao();
 ExecSQLEx("UPDATE USU_T119OCT SET USU_ORCBLO = USU_ORCBLO WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc", nErro, aErro);
 Se (nErro = 0)
@@ -1262,16 +1307,85 @@ Enquanto ((nTemPar > 0) e (nErro = 0))
       ExecSQLEx("DELETE FROM USU_T119PAR WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc AND USU_SEQPAR = :nSeqPar", nErro, aErro);
   }
 }
+invalidarMargem();
 Se (nErro <> 0)
 {
   DesfazerTransacao();
+  encerrarProgresso();
   Mensagem(Erro, aErro);
 }
 Senao
 {
   FinalizarTransacao();
+  /* O servico consulta os valores ja confirmados da simulacao. */
+  AtualizaBarraProgresso("Simulacao do Orcamento", "Calculando a margem", "SIM", 2);
+  calcularMargemOrc();
+  /* Fechar a janela de progresso antes de atualizar a interface SGI. */
+  encerrarProgresso();
   AtualizarTabela("USU_T119OCT");
   AtualizarTabela("USU_T119OCI");
+  Se (aErroMar <> "")
+  {
+    aErroMar = "Simulacao gravada, mas a margem nao foi calculada. " + aErroMar;
+    Mensagem(Erro, aErroMar);
+  }
+}
+
+Funcao encerrarProgresso();
+{
+  Se (nBarra = 1)
+  {
+    FinalizaBarraProgresso();
+    nBarra = 0;
+  }
+}
+
+Funcao invalidarMargem();
+{
+  /* Invalidar resultados anteriores na mesma transacao da simulacao. */
+  Se (nErro = 0)
+  {
+    ExecSQLEx("UPDATE USU_T119OCT SET USU_MARABS = 0 \
+      WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+      AND USU_NUMORC = :nNumOrc", nErro, aErro);
+  }
+  Se (nErro = 0)
+  {
+    ExecSQLEx("UPDATE USU_T119OCI SET USU_VLRMAR = 0, USU_PERMAR = 0, \
+      USU_PRECUS = 0, USU_TAXFIN = 0 \
+      WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+      AND USU_NUMORC = :nNumOrc", nErro, aErro);
+  }
+  Se (nErro = 0)
+  {
+    IntParaAlfa(nNumOrc, aChvMar);
+    LimpaEspacos(aChvMar);
+    aChvMar = aChvMar + "|%";
+    ExecSQLEx("DELETE FROM USU_TMEMCAL \
+      WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+      AND USU_TIPMEM = 'Orcamento' \
+      AND USU_CHVORI LIKE :aChvMar", nErro, aErro);
+  }
+}
+
+Funcao calcularMargemOrc();
+{
+  wsMar.CodEmp = nCodEmp;
+  wsMar.CodFil = nCodFil;
+  wsMar.NumOrc = nNumOrc;
+  wsMar.ModoExecucao = 1;
+  wsMar.Executar();
+  aErroMar = wsMar.ErroExecucao;
+  LimpaEspacos(aErroMar);
+  Se ((aErroMar = "") e (wsMar.statusRetorno <> 1))
+  {
+    aErroMar = wsMar.mensagemRetorno;
+    LimpaEspacos(aErroMar);
+    Se (aErroMar = "")
+    {
+      aErroMar = "O servico de margem nao confirmou sucesso.";
+    }
+  }
 }
 
 Funcao registrarRetornoSim();

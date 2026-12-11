@@ -3,6 +3,7 @@
   Alteracao: 09/12/2026
   Contexto: acao SGI de inclusao de item no orcamento.
   Refatoracao de padrao. Compilacao e homologacao pendentes no Senior.
+  11/12/2026: conferir liberacao sob trava antes de incluir item (3532).
 */
 Definir Funcao abrirProduto();
 Definir Funcao abrirSaldo();
@@ -27,6 +28,8 @@ Definir Alfa CTNS;
 Definir Alfa CSALDO;
 Definir Alfa CSEQ;
 Definir Alfa CPROD;
+Definir Alfa CLIB;
+Definir Numero nPodeIte;
 Definir Alfa aCodPro;
 Definir Alfa aUniMed;
 Definir Alfa aCplIpc;
@@ -146,6 +149,40 @@ Se (aFatItem <> "D")
   }
 }
 IniciarTransacao();
+/* Mesma trava da liberacao: nao inserir depois de enfileirar o orcamento. */
+ExecSQLEx("UPDATE USU_T119OCT SET USU_ORCBLO = USU_ORCBLO \
+  WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+  AND USU_NUMORC = :nNumOrc", nErro, aErro);
+Se (nErro <> 0)
+{
+  DesfazerTransacao();
+  Mensagem(Erro, aErro);
+}
+SQL_Criar(CLIB);
+SQL_UsarAbrangencia(CLIB, 0);
+SQL_UsarSQLSenior2(CLIB, 0);
+SQL_DefinirComando(CLIB, "SELECT COUNT(*) AS nPodeIte \
+  FROM USU_T119OCT OCT WHERE OCT.USU_CODEMP = :nCodEmp \
+  AND OCT.USU_CODFIL = :nCodFil AND OCT.USU_NUMORC = :nNumOrc \
+  AND OCT.USU_SITORC = '1' AND COALESCE(OCT.USU_ORCBLO, 'N') <> 'S' \
+  AND COALESCE(OCT.USU_NUMPED, 0) = 0 AND NOT EXISTS \
+  (SELECT 1 FROM USU_T119INT FILA \
+  WHERE FILA.USU_CODEMP = OCT.USU_CODEMP \
+  AND FILA.USU_CODFIL = OCT.USU_CODFIL \
+  AND FILA.USU_NUMORC = OCT.USU_NUMORC)");
+SQL_DefinirInteiro(CLIB, "nCodEmp", nCodEmp);
+SQL_DefinirInteiro(CLIB, "nCodFil", nCodFil);
+SQL_DefinirInteiro(CLIB, "nNumOrc", nNumOrc);
+SQL_AbrirCursor(CLIB);
+SQL_RetornarInteiro(CLIB, "nPodeIte", nPodeIte);
+SQL_FecharCursor(CLIB);
+SQL_Destruir(CLIB);
+Se (nPodeIte = 0)
+{
+  DesfazerTransacao();
+  aMsg = "Orcamento indisponivel para edicao ou ja enviado para integracao.";
+  Mensagem(Erro, aMsg);
+}
 abrirSequencia();
 nSeqItem = 1;
 Se ((SQL_EOF(CSEQ) = 0))
