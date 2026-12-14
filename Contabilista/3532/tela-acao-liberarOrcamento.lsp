@@ -15,6 +15,7 @@ Definir Funcao buscarCabecalho();
 Definir Funcao validarCabecalho();
 Definir Funcao validarCliente();
 Definir Funcao validarItens();
+Definir Funcao validarParcelas();
 Definir Funcao validarRota();
 Definir Funcao conferirFila();
 Definir Funcao gravarLiberacao();
@@ -27,6 +28,11 @@ Definir Alfa CITE;
 Definir Alfa CROTA;
 Definir Alfa CFILA;
 Definir Alfa CHIST;
+Definir Alfa CPAR;
+Definir Alfa aTemPar;
+Definir Numero nQtdPar;
+Definir Numero nTotPar;
+Definir Numero nInvPar;
 Definir Alfa aSitOrc;
 Definir Alfa aOrcBlo;
 Definir Alfa aObsOrc;
@@ -100,6 +106,7 @@ ExecSQLEx("UPDATE USU_T119OCI SET USU_QTDORC = USU_QTDORC \
 conferirSql();
 validarCliente();
 validarItens();
+validarParcelas();
 validarRota();
 gravarLiberacao();
 FinalizarTransacao();
@@ -336,6 +343,52 @@ Funcao validarItens();
     aMsg = "Ha itens com quantidade vendida ou cancelada. " +
            "Esta acao permite somente geracao inicial integral.";
     interromper();
+  }
+}
+
+Funcao validarParcelas();
+{
+  SQL_Criar(CPAR);
+  SQL_UsarAbrangencia(CPAR, 0);
+  SQL_UsarSQLSenior2(CPAR, 0);
+  SQL_DefinirComando(CPAR, "SELECT COALESCE(USU_TEMPAR, 'N') AS aTemPar \
+    FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp \
+    AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc");
+  SQL_DefinirInteiro(CPAR, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(CPAR, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(CPAR, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(CPAR);
+  SQL_RetornarAlfa(CPAR, "aTemPar", aTemPar);
+  SQL_FecharCursor(CPAR);
+  SQL_Destruir(CPAR);
+  Se (aTemPar = "S")
+  {
+    SQL_Criar(CPAR);
+    SQL_UsarAbrangencia(CPAR, 0);
+    SQL_UsarSQLSenior2(CPAR, 0);
+    SQL_DefinirComando(CPAR, "SELECT COUNT(*) AS nQtdPar, \
+      COALESCE(SUM(USU_VLRPAR), 0) AS nTotPar, \
+      COALESCE(SUM(CASE WHEN COALESCE(USU_VLRPAR, 0) <= 0 \
+      OR USU_VCTPAR IS NULL OR COALESCE(USU_CODFPG, 0) <= 0 \
+      THEN 1 ELSE 0 END), 0) AS nInvPar \
+      FROM USU_T119PAR WHERE USU_CODEMP = :nCodEmp \
+      AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc");
+    SQL_DefinirInteiro(CPAR, "nCodEmp", nCodEmp);
+    SQL_DefinirInteiro(CPAR, "nCodFil", nCodFil);
+    SQL_DefinirInteiro(CPAR, "nNumOrc", nNumOrc);
+    SQL_AbrirCursor(CPAR);
+    SQL_RetornarInteiro(CPAR, "nQtdPar", nQtdPar);
+    SQL_RetornarFlutuante(CPAR, "nTotPar", nTotPar);
+    SQL_RetornarInteiro(CPAR, "nInvPar", nInvPar);
+    SQL_FecharCursor(CPAR);
+    SQL_Destruir(CPAR);
+    nTotPar = nTotPar - nVlrLiq;
+    ArredondarValor(nTotPar, 2);
+    Se ((nQtdPar = 0) ou (nInvPar > 0) ou (nTotPar <> 0))
+    {
+      aMsg = "Confira e confirme as parcelas especiais antes de liberar.";
+      interromper();
+    }
   }
 }
 

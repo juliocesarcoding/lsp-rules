@@ -32,6 +32,7 @@ Definir Tabela itensOriginais[100] =
   Alfa aItemCplIpd[250];
   Data dItemDatEnt;
   Numero nItemPerDsc;
+  Numero nItemVlrDsc;
   Numero nItemPerOfe;
   Numero nItemPerAcr;
   Alfa aItemCodStr[250];
@@ -54,6 +55,7 @@ Definir Alfa aItemSeqPcl;
 Definir Alfa aItemCplIpd;
 Definir Data dItemDatEnt;
 Definir Numero nItemPerDsc;
+Definir Numero nItemVlrDsc;
 Definir Numero nItemPerOfe;
 Definir Numero nItemPerAcr;
 Definir Alfa aItemCodStr;
@@ -408,7 +410,9 @@ curCab.SQL "SELECT USU_CODEMP, USU_CODFIL, USU_CODCLI, USU_TIPPED, USU_TNSPRO, U
               FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc";
 curIte.SQL "SELECT USU_SEQIPD, USU_CODPRO, USU_CODDER, USU_TNSPRO, USU_CODDEP, USU_CODTPR, \
                 USU_QTDORC, USU_PREUNI, USU_ORCCLI, USU_SEQPCL, USU_CPLIPC, USU_DATENT, \
-                USU_PERDSC, USU_PEROFE, USU_PERACR, USU_CODSTR, USU_UNIMED \
+                USU_PERDSC, COALESCE(USU_VLRDSC, 0) AS USU_VLRDSC, \
+                USU_PEROFE, USU_PERACR, \
+                USU_CODSTR, USU_UNIMED \
               FROM USU_T119OCI WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
               ORDER BY USU_CODPRO, USU_SEQIPD";
 curCab.AbrirCursor();
@@ -534,6 +538,7 @@ Enquanto (curIte.Achou)
   itensOriginais[nPosItemSim].aItemCplIpd = aItemCplIpd;
   itensOriginais[nPosItemSim].dItemDatEnt = dItemDatEnt;
   itensOriginais[nPosItemSim].nItemPerDsc = nItemPerDsc;
+  itensOriginais[nPosItemSim].nItemVlrDsc = nItemVlrDsc;
   itensOriginais[nPosItemSim].nItemPerOfe = nItemPerOfe;
   itensOriginais[nPosItemSim].nItemPerAcr = nItemPerAcr;
   itensOriginais[nPosItemSim].aItemCodStr = aItemCodStr;
@@ -554,6 +559,11 @@ Enquanto (curIte.Achou)
   Se (dItemDatEnt > 0)
     wsSim.pedido.itemProduto.datEnt = dItemDatEnt;
   wsSim.pedido.itemProduto.perDsc = nItemPerDsc;
+  /* 3532: desconto em valor rateado em Diversos, sem duplicar percentual. */
+  Se (nItemPerDsc = 0)
+  {
+    wsSim.pedido.itemProduto.vlrDsc = nItemVlrDsc;
+  }
   wsSim.pedido.itemProduto.perOfe = nItemPerOfe;
   wsSim.pedido.itemProduto.perAcr = nItemPerAcr;
   wsSim.pedido.itemProduto.codStr = aItemCodStr;
@@ -841,6 +851,11 @@ Se (nErro = 0)
         aCampoItemAlterado = "USU_DATENT";
       Se ((nItemPerDsc <> itensOriginais[nPosItemSim].nItemPerDsc) e (aCampoItemAlterado = ""))
         aCampoItemAlterado = "USU_PERDSC";
+      Se ((nItemVlrDsc <> itensOriginais[nPosItemSim].nItemVlrDsc) e
+          (aCampoItemAlterado = ""))
+      {
+        aCampoItemAlterado = "USU_VLRDSC";
+      }
       Se ((nItemPerOfe <> itensOriginais[nPosItemSim].nItemPerOfe) e (aCampoItemAlterado = ""))
         aCampoItemAlterado = "USU_PEROFE";
       Se ((nItemPerAcr <> itensOriginais[nPosItemSim].nItemPerAcr) e (aCampoItemAlterado = ""))
@@ -1191,6 +1206,13 @@ Se (nErro = 0)
     USU_COTMOE = :cCotMoe, USU_FECMOE = :cFecMoe, USU_CODMAR = :cCodMar \
     WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc", nErro, aErro);
 }
+/* 3532: parcelas manuais pertencem a tela local. Nao substituir pelo
+   retorno automatico. Se o liquido mudou, ajustar as parcelas na tela
+   antes da liberacao; esta preservacao nao equivale a recalcula-las. */
+Se (aCabTemPar = "S")
+{
+  nQtdPar = 0;
+}
 curParExistente.SQL "SELECT USU_SEQPAR FROM USU_T119PAR WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc AND USU_SEQPAR = :nSeqPar";
 nIdxPar = 0;
 Enquanto ((nIdxPar < nQtdPar) e (nErro = 0))
@@ -1423,6 +1445,7 @@ Funcao lerItemSim();
   aItemCplIpd = curIte.USU_CPLIPC;
   dItemDatEnt = curIte.USU_DATENT;
   nItemPerDsc = curIte.USU_PERDSC;
+  nItemVlrDsc = curIte.USU_VLRDSC;
   nItemPerOfe = curIte.USU_PEROFE;
   nItemPerAcr = curIte.USU_PERACR;
   aItemCodStr = curIte.USU_CODSTR;
