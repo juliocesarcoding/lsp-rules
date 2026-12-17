@@ -1,0 +1,5 @@
+Umentor
+Escopo: 
+Para os casos de recontratação , implementar uma verificação por CPF, e caso já exista histórico de integração, mandaremos os dados atualizados junto a ativação do usuário existente na integração.
+implementar na regra de integração uma verificação quanto ao email default do Colabrh, sendo verdadeiro, faremos a substituição pelo padrão CPF@dominio no cadastro do funcionário e subiremos CPF@dominio como email do funcionário para a integração.
+Testes e validação em homologação junto com o cliente

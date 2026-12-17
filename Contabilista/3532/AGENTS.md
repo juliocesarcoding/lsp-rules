@@ -1,5 +1,33 @@
 # Repository Guidelines
 
+## Carrinho de orçamento — 17/12/2026, chamado 3532
+
+Parte da tela de orçamento do escopo vigente. Referências na base de conhecimento, ações acSalvaParam, Atualizar e Finalizar, evento AntesAlterar de I_E120PED_Carrinho.sit e regras geraCarrinho e wsAdicionaCarrinhoParcial. O arquivo adicionaCarrinhoParcial.lsp está vazio. Não cadastrar portas adicionais para a pesquisa ou inclusão parcial.
+
+### Contrato e ligação no Senior
+
+- Cadastrar uma porta com.senior.cwb.orcamento.geraCarrinho com a regra webservices.orcamento.geraCarrinho.lsp. Entradas numéricas CodEmp, CodFil e NumOrc, alfa Acao de um caractere e HashSession de 32 caracteres. Saídas statusRetorno numérica (1 sucesso, 0 erro) e mensagemRetorno alfa. G ou vazio gera o catálogo. F confirma o lote com hash obrigatório. A SGI usa ModoExecucao 1 e confere também ErroExecucao.
+- Na tela principal, associar tela-acao-abrirCarrinho.lsp ao botão Carrinho. Salvar e conferir no banco cliente, situação em edição, desbloqueio e ausência de fila, inclusive na cópia com pedido. Somente esse botão chama G, sem hash, quando não há linhas ou USU_DATCAR não é de hoje. Abrir ORCAMENTO_PEDIDO_CARRINHO com a chave USU_CODEMP, USU_CODFIL e USU_NUMORC e foco em filDesPro. Atualizar cabeçalho e itens ao retornar.
+- Na USU_T119OCT da tela principal, integrar evento-tabela-usu_t119oct-carrinho.lsp ao AntesAlterar. Disponibilizar USU_DATCAR na tabela da SGI. Alterar cliente, cliente de contrato ou tipo de faturamento invalida a data na própria gravação. Outros escritores desses campos devem igualmente invalidar a data. Alterações externas de preço no mesmo dia não invalidam automaticamente o catálogo. F reconfere os preços antes da inclusão.
+- Inicializar a sessão uma vez em tela-eventos-interface-carrinho.lsp. Executar tela-acao-salvaParamCarrinho.lsp após carregar a chave de abertura e nos botões Filial e Orçamento. Na primeira execução captura nParamCodEmp, nParamCodFil e nParamNumOrc. Nas demais restaura a chave, sem chamar serviço. Vincular USU_T119OCT e USU_T119CAR pela chave completa. Compartilhar aHashSession (alfa 32), nCarPronto e parâmetros na interface durante a vida do formulário.
+- Na grade, usar USU_FILTER = 1 e o campo auxiliar USU_T119OCT_Filter da ligação original. Em uma grade de selecionados, restringir USU_PROSEL = 'T' e USU_HASH à sessão. Liberar somente seleção, quantidade, ordem de compra e sequência para edição. Vincular evento-tabela-usu_t119car.lsp a AntesAlterar, dentro da transação SGI. A chave da linha inclui produto e QTDMAX. Não copiar o catálogo ou o hash ao duplicar o orçamento.
+- Atualizar/Pesquisar usa tela-acao-atualizarCarrinho.lsp com filDesPro, filPreCon, filPrePro, filProEst e nFilUltimos. Pesquisa por código ou prefixo de descrição/código no cliente, contrato, promoção, estoque da matriz e compras nos últimos 90 dias. Sem critérios limpa a grade. A seleção sobrevive às pesquisas.
+- Finalizar usa tela-acao-finalizarCarrinho.lsp. Salvar a grade antes da execução síncrona de F. Em erro manter a tela aberta. Ao retornar, atualizar USU_T119OCT e USU_T119OCI no formulário principal. Cancelar usa tela-acao-cancelarCarrinho.lsp após sair da edição da linha. Direcionar o fechamento sem confirmação à mesma limpeza, sem chamar FecharFormularioSGI recursivamente.
+- Não acionar GravarPedidos ao pesquisar ou finalizar. Cada linha selecionada gera nova sequência em USU_T119OCI conforme a inclusão normal, sem sobrescrever por produto. A confirmação limpa somente as linhas processadas, invalida USU_VLRLIQ e USU_MARABS e exige nova simulação. Limite atual de 100 linhas. Erros revertem o lote inteiro.
+
+### Dependências e homologação
+
+- USU_VCONCLI fornece CODRAM e TPRCON. Para A/AT/O com cliente de contrato, priorizar a negociação ativa mais recente já iniciada em USU_TNEGTPR. USU_V081ITP fornece faixas e preços, VE081ITPQTDDMAX a faixa anterior, E081ITP o preço anterior à promoção. E075PPC fornece o código do produto no cliente, VE120PED a última compra, VE075BAR a embalagem. USU_VWPROEST é a grafia da porta original, com vínculo por CODPRO. Confirmar isolamento por empresa dessa visão e unicidade das linhas por produto/faixa no Senior.
+- USU_T119OCT.USU_DATCAR é atualizado apenas na geração. E085CLI/E085HCL, E019SUB, E001TNS, E075PRO e E210EST seguem a lógica da inclusão manual. A confirmação confere tabela, preço e faixa pela quantidade aberta acumulada, depósito e saldo. Seleção divergente exige revisão pelo vendedor. Manter a lógica fiscal alinhada com AdicionarItemAoOrcamento.LSP ao alterar qualquer um dos dois fontes.
+- Revisão estática. Faltam cadastro, compilação, vínculos e homologação no Senior. Conferir SYS_GUID, persistência dos parâmetros, FOR UPDATE na transação SGI, preços por faixa, cópia com pedido, rollback e concorrência. USU_FILTER é compartilhado nas linhas sem seleção, portanto duas pesquisas simultâneas no mesmo orçamento podem mudar a grade uma da outra. A chave não inclui sessão. Uma interrupção fora da saída normal pode deixar seleções pendentes, conferir antes de liberar linhas de outra sessão.
+
+## Alteração por orçamento duplicado — 16/12/2026, chamado 3532
+
+- Julio confirmou que o orçamento com pedido a alterar é uma cópia com nova chave. A simulação admite a cópia em edição, desbloqueada e sem fila. A liberação mantém uma solicitação por orçamento e copia USU_T119OCT.USU_NUMPED para USU_T119INT.USU_NUMPED.
+- A porta gerarPedidosOrcamento relê NP sob trava, confere o vínculo e usa inclusão para zero e alteração para número positivo. Confere E120PED por CODEMP/CODFIL/NUMPED/CODCLI. Nunca converte erro de alteração em inclusão. qtdGerados continua contando apenas criações vinculadas.
+- E120IPD por CODEMP/CODFIL/NUMPED/SEQIPD e E120PAR por CODEMP/CODFIL/NUMPED/SEQPAR correspondem às sequências preservadas em USU_T119OCI e USU_T119PAR. E120PAR.SEQPAR consta em tela-eventos-parcela-e120par.lsp. A montagem distingue alteração e inclusão de linhas. Ausência de item existente, divergência de produto/derivação e ausência de parcela existente no envio especial exigem conferência.
+- Revisão estática, sem integração. Homologar GravarPedidos_13, inclusive edição de parcelas. Reabilitação, controle de alterações concorrentes do pedido, equiparação completa e adequação dos demais escritores da SGI continuam pendentes. PR indica o processamento da porta e não comprova equiparação ou aprovação.
+
 ## Direção vigente — geração de pedidos primeiro
 
 Decisão de Julio em 11/12/2026: adiar a implementação das aprovações customizadas por área no orçamento e priorizar a geração do pedido. Nesta etapa, aprovar/liberar o orçamento significa autorizar seu envio para geração, não aprovar FIN, VEN, CPR ou PCP. Os controles de aprovação permanecem no pedido real, executados pelo fluxo nativo e pelas regras/serviços já existentes. O levantamento anterior fica como referência para eventual implementação posterior e não deve bloquear a geração por falta de um workflow local.
@@ -21,6 +49,7 @@ Decisão de Julio em 11/12/2026: adiar a implementação das aprovações custom
 - Após a operação, o pedido prevalece para cabeçalho, itens, quantidades/saldos, valores, tributos e parcelas. Preservar chaves e histórico do orçamento, vínculo real e correlação dos itens. Exclusões/cancelamentos e itens faturados devem respeitar as regras nativas, sem DELETE direto em tabelas de pedido.
 - Falhas posteriores à criação/alteração não desfazem por suposição o pedido real nem autorizam outra criação. Conferir o resultado efetivo e registrar a falha; não marcar a integração como concluída se a equiparação obrigatória falhar.
 - Estado nesta atualização: diretriz registrada; o gerador atual ainda implementa somente criação inicial, vínculo e fechamento. Equiparação completa, alteração do pedido vinculado, reabilitação e nova liberação continuam pendentes. Nenhuma integração executada.
+
 ## Ação LiberarOrcamento — 11/12/2026, chamado 3532
 
 Esta atualização sucede o registro acima: o enfileiramento foi preparado; processamento e geração do pedido continuam pendentes.
@@ -79,6 +108,13 @@ Declare types according to the LSP standards below. Use short names, uppercase c
 - Quebrar instruções SQL que ultrapassem a coluna 81, colocando a barra de continuação `\` ao final de cada linha continuada dentro da string LSP. Aplicar a cursores, SQL_DefinirComando, ExecSQL e ExecSQLEx. Contar a indentação e a barra no limite de 81 colunas; preferir quebras entre campos, cláusulas ou condições, sem partir nomes ou parâmetros.
 - Montar mensagens dinâmicas em variável alfa antes de chamar Mensagem; nunca concatenar dentro da função. Em webservices, comunicar resultados nos campos de retorno.
 - Não gerar novos testes. Revisar o código e informar pendências de compilação e homologação no Senior.
+- Montar SQLs sem apelidos, direto com o nome do campo, exemplo: SELECT CAMPO FROM TABELANATIVA, ou SELECT USU_CAMPOUSUARIO FROM USU_TABELAUSUARIO
+- Na definição SQL_RETORna.. MANTER (CUROR,NOME DO CAMPO DO SELECT, nome da variavel no padrão LSP ja definido)
+- Sem nomes longos ou nomes sem sentidos nas variaveis
+- Cursor sempre deve ter o nome C_NOMETABELA
+- Os selects não devem ter compexidade.
+- Caso haja necessidade de ter apelido na tabela, sempre utilizar os 3 ultimos caracteres do nome da tabela
+- nunca usar apelidos nos campos se não for necessário
 
 ## Testing Guidelines
 
@@ -132,8 +168,8 @@ New items must have a nonempty unit and description before insertion. Existing i
 - Requisitos confirmados por Julio para **Gerar Aprovação**, ampliados em 11/12/2026: transporte informado (USU_T119OCT.USU_CODTRA positivo), observação preenchida (USU_T119OCT.USU_OBSORC) e os quatro campos de E085CLI preenchidos: **INTNET, EMANFE, USU_EMANFE e USU_EMACON**. Consultar pelo cliente do orçamento (CODCLI). Textos nulos, vazios ou somente com espaços não atendem ao requisito. Interromper antes de gerar pendências e informar o campo ausente. Esta decisão substitui a confirmação anterior restrita a INTNET; USU_EMAENT não foi incluído na lista confirmada. Exigir transporte ao gerar aprovação não impede cotar frete sem transportadora selecionada. Registro documental; nenhuma validação executável adicionada nesta atualização.
 
 - Proposta em `levantamento-aprovacao-orcamento.md`, baseada nas telas e no TBS de `base_conhecimento` e nas fontes embutidas em `pedidoVendas.ssf`. Sem implementação/homologação de aprovação neste levantamento.
-- USU_T119OBS: confirmados no novo TBS USU_CODEMP/CODFIL/NUMORC/SEQOBS, TIPOBS, CODMOT, OBSPED, OBSUSU/OBSDAT/OBSHOR, SOLOBS, SOLUSU/SOLDAT/SOLHOR, SITOBS, AREOBS, APRRPR, SEQIPD, SEQISP e TIPINF (todos com prefixo USU_). Textos com máscaras A[250], área A[3]. Usar para pendências e decisões; confirmar domínios antes de escolher códigos de reprovação/encerramento.
-- USU_T119APV: confirmados USU_CODEMP/CODFIL/NUMORC/SEQAPV, DATGER/HORGER/USUGER e OBSAPV (prefixo USU_); máscara do texto A[100]. Proposta: histórico resumido, sem duplicar as decisões detalhadas da OBS.
+- USU*T119OBS: confirmados no novo TBS USU_CODEMP/CODFIL/NUMORC/SEQOBS, TIPOBS, CODMOT, OBSPED, OBSUSU/OBSDAT/OBSHOR, SOLOBS, SOLUSU/SOLDAT/SOLHOR, SITOBS, AREOBS, APRRPR, SEQIPD, SEQISP e TIPINF (todos com prefixo USU*). Textos com máscaras A[250], área A[3]. Usar para pendências e decisões; confirmar domínios antes de escolher códigos de reprovação/encerramento.
+- USU*T119APV: confirmados USU_CODEMP/CODFIL/NUMORC/SEQAPV, DATGER/HORGER/USUGER e OBSAPV (prefixo USU*); máscara do texto A[100]. Proposta: histórico resumido, sem duplicar as decisões detalhadas da OBS.
 - Gerar Aprovação da tela antiga chama fechaPedido_v2, que fecha por GravarPedidos_11/fecPed=S e consulta USU_VDETPED. aprovaFinanceiro/aprovaVendas resolvem E120OBS (SITOBS=G, APRRPR=N, área FIN/VEN) via SID.PED.AnalisarObsBloArea. Não geram os critérios originais dos bloqueios.
 - E001TNS.USU_LIBFIN/USU_LIBVEN controlam aprovações automáticas. Venda rápida aprova VEN e chama liberação do cliente; não dispensa necessariamente FIN. O botão Aprovar chama utils.liberaPedido com Origem=C e Status=L; não equivale a aprovar indistintamente todas as áreas.
 - Dependências ainda necessárias: definição dos critérios da geração customizada de bloqueios, permissões/alçadas e domínios de decisão. utils.liberaPedido foi recebido e analisado; o SELECT de USU_VDETPED foi recebido em 11/12/2026 e seus indicadores foram esclarecidos, com ressalva sobre o filtro final e a versão instalada. Não inventar limite de margem/crédito.
@@ -215,7 +251,6 @@ New items must have a nonempty unit and description before insertion. Existing i
 - Matriz de escopo/evidências em levantamento-aprovacao-orcamento.md. Apenas documentação alinhada nesta revisão, fontes executáveis preservadas.
 
 ## Histórico da atualização da simulação
-
 
 Validação do usuário em 10/12/2026: Julio confirmou "Deu boa" após mover
 encerrarProgresso para antes de AtualizarTabela em SimularPedido.LSP.

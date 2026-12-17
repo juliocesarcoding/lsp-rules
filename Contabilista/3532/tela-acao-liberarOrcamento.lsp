@@ -1,7 +1,7 @@
 /*
   Chamado: 3532
-  Alteracao: 11/12/2026
-  Contexto: acao SGI LiberarOrcamento, somente para geracao inicial.
+  Alteracao: 16/12/2026
+  Contexto: acao SGI LiberarOrcamento, inclusao ou alteracao pela copia.
   Vincular ao cabecalho USU_T119OCT, fora de inclusao/alteracao pendente.
   Salvar e simular antes de executar. Esta acao libera dados persistidos;
   nao chama InserirValoresSGI nem salva valores antigos da interface.
@@ -114,7 +114,7 @@ nTrans = 0;
 
 /* Nao salvar novamente a interface depois do commit. */
 AtualizarTabela("USU_T119OCT");
-aMsg = "Orcamento liberado para geracao do pedido. Solicitacao na fila.";
+aMsg = "Orcamento liberado para integracao do pedido. Solicitacao na fila.";
 Mensagem(Retorna, aMsg);
 
 Funcao buscarCabecalho();
@@ -179,9 +179,9 @@ Funcao validarCabecalho();
   LimpaEspacos(aCodCpg);
   LimpaEspacos(aTnsPro);
   LimpaEspacos(aCodMoe);
-  Se (nNumPed > 0)
+  Se (nNumPed < 0)
   {
-    aMsg = "Orcamento ja possui pedido. Esta acao so libera geracao inicial.";
+    aMsg = "Numero de pedido invalido no orcamento.";
     interromper();
   }
   Se ((aSitOrc <> "1") ou (aOrcBlo = "S"))
@@ -341,7 +341,7 @@ Funcao validarItens();
   Se (nMovidos > 0)
   {
     aMsg = "Ha itens com quantidade vendida ou cancelada. " +
-           "Esta acao permite somente geracao inicial integral.";
+           "Esta acao permite somente envio integral.";
     interromper();
   }
 }
@@ -494,14 +494,14 @@ Funcao gravarLiberacao();
     USU_IDEEXT, USU_NUMPED, USU_SITINT, USU_DATGER, USU_HORGER, \
     USU_USUGER, USU_OBSPRC) VALUES \
     (:nCodEmp, :nCodFil, :nNumOrc, :nSeqInt, :aOrigem, :aIdeExt, \
-    0, 'NP', :dDatGer, :nHorGer, :nUsuGer, \
-    'Liberado para geracao inicial do pedido.')", nErro, aErro);
+    :nNumPed, 'NP', :dDatGer, :nHorGer, :nUsuGer, \
+    'Liberado para integracao do pedido.')", nErro, aErro);
   conferirSql();
   ExecSQLEx("INSERT INTO USU_T119APV \
     (USU_CODEMP, USU_CODFIL, USU_NUMORC, USU_SEQAPV, USU_DATGER, \
     USU_HORGER, USU_USUGER, USU_OBSAPV) VALUES \
     (:nCodEmp, :nCodFil, :nNumOrc, :nSeqApv, :dDatGer, :nHorGer, \
-    :nUsuGer, 'Liberado para geracao de pedido. Sem decisao por area.')",
+    :nUsuGer, 'Liberado para integracao de pedido. Sem decisao por area.')",
     nErro, aErro);
   conferirSql();
   ExecSQLEx("UPDATE USU_T119OCT SET USU_SITORC = '4', USU_ORCBLO = 'S', \

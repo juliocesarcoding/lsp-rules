@@ -1,53 +1,64 @@
 /*
-  Chamado: 3532 - 14/12/2026
-  Contexto: porta com.senior.cwb.orcamento.gerarPedidosOrcamento.
+  Chamado: 3532 - 16/12/2026
+  Contexto: webservice, porta com.senior.cwb.orcamento.gerarPedidosOrcamento.
   Sem parametros de entrada. Fila: NP pendente, PR processado, ER erro.
-  USU_USUPRC preenchido impede nova tentativa automatica.
+  Um lote por empresa/filial, sem alterar o contexto de execucao.
+  IdeExt identifica o orcamento dentro do lote. Uma sequencia por copia.
   Saidas: statusRetorno (1/0), mensagemRetorno (alfa),
   qtdGerados, qtdErros, qtdIgnorados (numericas).
   Executar sincronamente no servidor/agendador, nunca em tela ativa.
-  Ordem obrigatoria: CGRU (empresa/filial) -> CORC (orcamento) ->
-  CITE (produto ASC, sequencia ASC). Uma chamada por orcamento.
-  Somente geracao inicial NP. Outros estados nao sao reenviados.
+  Ordenar por empresa/filial, orcamento e produto/sequencia.
+  NP sem pedido inclui. NP com pedido altera o mesmo numero.
   Nao manter transacao local durante Executar de servico.
-  Queda apos reivindicar exige reconciliacao; nao limpar USU_USUPRC.
+  Queda apos reservar a fila exige reconciliacao; nao limpar USU_USUPRC.
   Grava vinculo antes de tentar fechar. Nao aprova areas.
-  Equiparacao completa e alteracao de pedido nao fazem parte desta porta.
+  Equiparacao completa continua pendente.
   Compilar e homologar contrato GravarPedidos_13 antes de agendar.
 */
 Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_13 wsPed;
 Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_13 wsFec;
+Definir Lista lLote;
 Definir Funcao buscarGrupos();
 Definir Funcao buscarOrcamentos();
+Definir Funcao criarPedido();
+Definir Funcao lerOrcamento();
+Definir Funcao reservarLote();
+Definir Funcao tratarPedido();
 Definir Funcao processarOrcamento();
-Definir Funcao reivindicar();
+Definir Funcao reservarFila();
+Definir Funcao conferirOrcamento();
+Definir Funcao conferirPedido();
 Definir Funcao montarCabecalho();
 Definir Funcao montarItens();
 Definir Funcao montarParcelas();
 Definir Funcao limparServico();
-Definir Funcao executarCriacao();
+Definir Funcao gerarLote();
+Definir Funcao lerResposta();
 Definir Funcao conferirRetorno();
-Definir Funcao conferirItensGerados();
+Definir Funcao contarItens();
+Definir Funcao conferirItens();
+Definir Funcao conferirCopia();
 Definir Funcao gravarVinculo();
 Definir Funcao fecharPedido();
 Definir Funcao registrarResultado();
 Definir Funcao conferirSql();
-Definir Alfa CGRU;
-Definir Alfa CORC;
-Definir Alfa CINT;
-Definir Alfa CCAB;
-Definir Alfa CITE;
-Definir Alfa CPAR;
-Definir Alfa CVAL;
+/* Dois cursores simultaneos na fila, grupo e solicitacoes do grupo. */
+Definir Alfa C_USU_T119INT_GRP;
+Definir Alfa C_USU_T119INT;
+Definir Alfa C_USU_T119OCT;
+Definir Alfa C_USU_T119OCI;
+Definir Alfa C_USU_T119PAR;
+Definir Alfa C_E120PED;
+Definir Alfa C_E120IPD;
+Definir Alfa C_E120PAR;
+Definir Alfa aOpeExe;
 Definir Alfa aSitOk;
 Definir Alfa aSitFim;
 Definir Alfa aMsg;
 Definir Alfa aErro;
-Definir Alfa aCodCli;
 Definir Alfa aCodRep;
 Definir Alfa aCodFpg;
 Definir Alfa aTipPed;
-Definir Alfa aSeqEnt;
 Definir Alfa aCodTra;
 Definir Alfa aVlrFre;
 Definir Alfa aVlrFrd;
@@ -62,7 +73,6 @@ Definir Alfa aPerDs2;
 Definir Alfa aPerDs3;
 Definir Alfa aPerDs4;
 Definir Alfa aPerDs5;
-Definir Alfa aCatCli;
 Definir Alfa aCliCon;
 Definir Alfa aNroPro;
 Definir Alfa aIdMag;
@@ -127,154 +137,215 @@ Definir Alfa aSeqPcl;
 Definir Data dDatEnt;
 Definir Alfa aCodStr;
 Definir Data dVctPar;
+Definir Alfa aMarAbs;
 
-nEmpOri = CodEmp;
-nFilOri = CodFil;
+/* Somente chaves e dados de conferencia. Os itens ficam no proprio WS. */
+lLote.DefinirCampos();
+lLote.AdicionarCampo("NumOrc", Numero);
+lLote.AdicionarCampo("SeqInt", Numero);
+lLote.AdicionarCampo("NumPed", Numero);
+lLote.AdicionarCampo("CodCli", Numero);
+lLote.AdicionarCampo("QtdIte", Numero);
+lLote.EfetivarCampos();
 aSitOk = "PR";
 Se (CodUsu <= 0)
 {
-  nFatal = 1;
+  nErroFila = 1;
   aMsg = "Usuario de execucao invalido para registrar a tentativa.";
 }
 Senao
 {
   buscarGrupos();
 }
-/* Restaurar contexto inclusive nas falhas tratadas. Excecoes de runtime
-   exigem encerrar a instancia do servico e reconciliar a solicitacao. */
-Se ((CodEmp <> nEmpOri) ou (CodFil <> nFilOri))
+
+gerarPedidosOrcamento2.qtdGerados = nQtdGer;
+gerarPedidosOrcamento2.qtdErros = nQtdErro;
+gerarPedidosOrcamento2.qtdIgnorados = nQtdIgn;
+gerarPedidosOrcamento2.statusRetorno = 1;
+Se ((nErroFila = 1) ou (nQtdErro > 0))
 {
-  TrocaEmpresaFilial(nEmpOri, nFilOri);
+  gerarPedidosOrcamento2.statusRetorno = 0;
 }
-gerarPedidosOrcamento.qtdGerados = nQtdGer;
-gerarPedidosOrcamento.qtdErros = nQtdErro;
-gerarPedidosOrcamento.qtdIgnorados = nQtdIgn;
-gerarPedidosOrcamento.statusRetorno = 1;
-Se ((nFatal = 1) ou (nQtdErro > 0))
-{
-  gerarPedidosOrcamento.statusRetorno = 0;
-}
-Se (nFatal = 0)
+Se (nErroFila = 0)
 {
   aMsg = "Fila percorrida. Consulte as quantidades e USU_T119INT.USU_OBSPRC.";
 }
-gerarPedidosOrcamento.mensagemRetorno = aMsg;
+gerarPedidosOrcamento2.mensagemRetorno = aMsg;
 
 Funcao buscarGrupos();
 {
-  SQL_Criar(CGRU);
-  SQL_UsarAbrangencia(CGRU, 0);
-  SQL_UsarSQLSenior2(CGRU, 0);
-  SQL_DefinirComando(CGRU, "SELECT USU_CODEMP AS nCodEmp, \
-    USU_CODFIL AS nCodFil FROM USU_T119INT \
-    WHERE USU_SITINT = 'NP' AND COALESCE(USU_USUPRC, 0) = 0 \
-    GROUP BY USU_CODEMP, USU_CODFIL \
-    ORDER BY USU_CODEMP ASC, USU_CODFIL ASC");
-  SQL_AbrirCursor(CGRU);
-  Enquanto ((SQL_EOF(CGRU) = 0) e (nFatal = 0))
+  SQL_Criar(C_USU_T119INT_GRP);
+  SQL_UsarAbrangencia(C_USU_T119INT_GRP, 0);
+  SQL_UsarSQLSenior2(C_USU_T119INT_GRP, 0);
+  SQL_DefinirComando(C_USU_T119INT_GRP, "SELECT USU_CODEMP, USU_CODFIL \
+    FROM USU_T119INT WHERE USU_SITINT = 'NP' \
+    GROUP BY USU_CODEMP, USU_CODFIL ORDER BY USU_CODEMP, USU_CODFIL");
+  SQL_AbrirCursor(C_USU_T119INT_GRP);
+  Enquanto ((SQL_EOF(C_USU_T119INT_GRP) = 0) e (nErroFila = 0))
   {
-    SQL_RetornarInteiro(CGRU, "nCodEmp", nCodEmp);
-    SQL_RetornarInteiro(CGRU, "nCodFil", nCodFil);
-    TrocaEmpresaFilial(nCodEmp, nCodFil);
-    Se ((CodEmp <> nCodEmp) ou (CodFil <> nCodFil))
+    SQL_RetornarInteiro(C_USU_T119INT_GRP, "USU_CODEMP", nCodEmp);
+    SQL_RetornarInteiro(C_USU_T119INT_GRP, "USU_CODFIL", nCodFil);
+    limparServico();
+    buscarOrcamentos();
+    Se ((nErroFila = 0) e (wsPed.pedido.QtdLinhas > 0))
     {
-      nFatal = 1;
-      aMsg = "Nao foi possivel assumir a empresa/filial do grupo.";
+      reservarLote();
+      Se ((nErroFila = 0) e (nReservado = 1))
+      {
+        gerarLote();
+      }
     }
-    Senao
-    {
-      buscarOrcamentos();
-    }
-    SQL_Proximo(CGRU);
+    SQL_Proximo(C_USU_T119INT_GRP);
   }
-  SQL_FecharCursor(CGRU);
-  SQL_Destruir(CGRU);
+  SQL_FecharCursor(C_USU_T119INT_GRP);
+  SQL_Destruir(C_USU_T119INT_GRP);
 }
 
 Funcao buscarOrcamentos();
 {
-  SQL_Criar(CORC);
-  SQL_UsarAbrangencia(CORC, 0);
-  SQL_UsarSQLSenior2(CORC, 0);
-  SQL_DefinirComando(CORC, "SELECT I.USU_NUMORC AS nNumOrc, \
-    I.USU_SEQINT AS nSeqInt FROM USU_T119INT I \
-    INNER JOIN USU_T119OCT O ON O.USU_CODEMP = I.USU_CODEMP \
-    AND O.USU_CODFIL = I.USU_CODFIL AND O.USU_NUMORC = I.USU_NUMORC \
-    WHERE I.USU_CODEMP = :nCodEmp AND I.USU_CODFIL = :nCodFil \
-    AND I.USU_SITINT = 'NP' AND COALESCE(I.USU_USUPRC, 0) = 0 \
-    ORDER BY I.USU_NUMORC ASC, I.USU_SEQINT ASC");
-  SQL_DefinirInteiro(CORC, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CORC, "nCodFil", nCodFil);
-  SQL_AbrirCursor(CORC);
-  Enquanto ((SQL_EOF(CORC) = 0) e (nFatal = 0))
+  SQL_Criar(C_USU_T119INT);
+  SQL_UsarAbrangencia(C_USU_T119INT, 0);
+  SQL_UsarSQLSenior2(C_USU_T119INT, 0);
+  SQL_DefinirComando(C_USU_T119INT, "SELECT USU_NUMORC, USU_SEQINT, \
+    USU_NUMPED FROM USU_T119INT WHERE USU_CODEMP = :nCodEmp \
+    AND USU_CODFIL = :nCodFil AND USU_SITINT = 'NP' \
+    ORDER BY USU_NUMORC, USU_SEQINT");
+  SQL_DefinirInteiro(C_USU_T119INT, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119INT, "nCodFil", nCodFil);
+  SQL_AbrirCursor(C_USU_T119INT);
+  Enquanto ((SQL_EOF(C_USU_T119INT) = 0) e (nErroFila = 0))
   {
-    SQL_RetornarInteiro(CORC, "nNumOrc", nNumOrc);
-    SQL_RetornarInteiro(CORC, "nSeqInt", nSeqInt);
-    processarOrcamento();
-    SQL_Proximo(CORC);
+    nNumPed = 0;
+    SQL_RetornarInteiro(C_USU_T119INT, "USU_NUMORC", nNumOrc);
+    SQL_RetornarInteiro(C_USU_T119INT, "USU_SEQINT", nSeqInt);
+    SQL_RetornarInteiro(C_USU_T119INT, "USU_NUMPED", nNumPed);
+    conferirOrcamento();
+    Se (nLiberado = 1)
+    {
+      processarOrcamento();
+    }
+    Senao
+    {
+      nQtdIgn++;
+    }
+    SQL_Proximo(C_USU_T119INT);
   }
-  SQL_FecharCursor(CORC);
-  SQL_Destruir(CORC);
+  SQL_FecharCursor(C_USU_T119INT);
+  SQL_Destruir(C_USU_T119INT);
 }
 
 Funcao processarOrcamento();
 {
-  nOk = 1;
-  nDono = 0;
-  nNumPed = 0;
+  nValido = 1;
   nFechou = 0;
-  aMsg = "Preparando geracao.";
-  reivindicar();
-  Se ((nDono = 1) e (nFatal = 0))
+  criarPedido();
+  montarCabecalho();
+  Se ((nValido = 1) e (aOpeExe = "A"))
   {
-    limparServico();
-    montarCabecalho();
-    Se (nOk = 1)
-    {
-      montarItens();
-    }
-    Se (nOk = 1)
-    {
-      montarParcelas();
-    }
-    Se (nOk = 1)
-    {
-      executarCriacao();
-    }
-    /* Vinculo real vem antes do fechamento, inclusive retorno parcial. */
-    Se ((nNumPed > 0) e (nFatal = 0))
-    {
-      gravarVinculo();
-    }
-    Se ((nOk = 1) e (nNumPed > 0) e (nFatal = 0))
-    {
-      conferirItensGerados();
-    }
-    Se ((nOk = 1) e (nNumPed > 0) e (nFatal = 0))
-    {
-      fecharPedido();
-    }
-    Se (nFatal = 0)
-    {
-      registrarResultado();
-    }
+    conferirPedido();
+  }
+  Se (nValido = 1)
+  {
+    montarItens();
+  }
+  Se (nValido = 1)
+  {
+    montarParcelas();
+  }
+  Se ((nValido = 1) e (aOpeExe = "A"))
+  {
+    conferirCopia();
+  }
+  Se (nValido = 1)
+  {
+    lLote.Adicionar();
+    lLote.NumOrc = nNumOrc;
+    lLote.SeqInt = nSeqInt;
+    lLote.NumPed = nNumPed;
+    lLote.CodCli = nCodCli;
+    lLote.QtdIte = nQtdIte;
+    lLote.Gravar();
   }
   Senao
   {
-    nQtdIgn++;
+    /* Remover apenas a linha invalida e suas grades. */
+    wsPed.pedido.LinhaAtual = wsPed.pedido.QtdLinhas - 1;
+    wsPed.pedido.ExcluirLinha();
+    IniciarTransacao();
+    nTrans = 1;
+    reservarFila();
+    Se ((nErroFila = 0) e (nLiberado = 1))
+    {
+      registrarResultado();
+    }
+    Senao
+    {
+      Se (nTrans = 1)
+      {
+        DesfazerTransacao();
+        nTrans = 0;
+        nQtdIgn++;
+      }
+    }
   }
 }
 
-Funcao reivindicar();
+Funcao lerOrcamento();
 {
+  nNumOrc = lLote.NumOrc;
+  nSeqInt = lLote.SeqInt;
+  nNumPed = lLote.NumPed;
+  nCodCli = lLote.CodCli;
+  nQtdIte = lLote.QtdIte;
+  aOpeExe = "I";
+  Se (nNumPed > 0)
+  {
+    aOpeExe = "A";
+  }
+}
+
+Funcao reservarLote();
+{
+  /* Confirmar todas as chaves antes do envio. Uma disputa desfaz a reserva. */
+  nReservado = 1;
+  nValido = 1;
   IniciarTransacao();
   nTrans = 1;
+  nTemOrc = lLote.Primeiro();
+  Enquanto ((nTemOrc = 1) e (nReservado = 1) e (nErroFila = 0))
+  {
+    lerOrcamento();
+    reservarFila();
+    Se (nLiberado = 0)
+    {
+      nReservado = 0;
+    }
+    nTemOrc = lLote.Proximo();
+  }
+  Se (nTrans = 1)
+  {
+    Se (nReservado = 1)
+    {
+      FinalizarTransacao();
+    }
+    Senao
+    {
+      DesfazerTransacao();
+      nQtdIgn = nQtdIgn + wsPed.pedido.QtdLinhas;
+    }
+    nTrans = 0;
+  }
+}
+
+Funcao reservarFila();
+{
+  nLiberado = 0;
   /* Mesmo bloqueio de cabecalho das regras de edicao/liberacao. */
   ExecSQLEx("UPDATE USU_T119OCT SET USU_ORCBLO = USU_ORCBLO \
     WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
     AND USU_NUMORC = :nNumOrc", nErro, aErro);
   conferirSql();
-  Se (nFatal = 0)
+  Se (nErroFila = 0)
   {
     ExecSQLEx("UPDATE USU_T119INT SET USU_SITINT = USU_SITINT \
       WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
@@ -282,35 +353,10 @@ Funcao reivindicar();
       nErro, aErro);
     conferirSql();
   }
-  Se (nFatal = 0)
+  Se (nErroFila = 0)
   {
-    SQL_Criar(CINT);
-    SQL_UsarAbrangencia(CINT, 0);
-    SQL_UsarSQLSenior2(CINT, 0);
-    SQL_DefinirComando(CINT, "SELECT COUNT(*) AS nPode \
-      FROM USU_T119INT I INNER JOIN USU_T119OCT O \
-      ON O.USU_CODEMP = I.USU_CODEMP AND O.USU_CODFIL = I.USU_CODFIL \
-      AND O.USU_NUMORC = I.USU_NUMORC \
-      WHERE I.USU_CODEMP = :nCodEmp AND I.USU_CODFIL = :nCodFil \
-      AND I.USU_NUMORC = :nNumOrc AND I.USU_SEQINT = :nSeqInt \
-      AND I.USU_SITINT = 'NP' AND COALESCE(I.USU_USUPRC, 0) = 0 \
-      AND COALESCE(I.USU_NUMPED, 0) = 0 \
-      AND COALESCE(O.USU_NUMPED, 0) = 0 AND O.USU_SITORC = '4' \
-      AND O.USU_ORCBLO = 'S' AND NOT EXISTS \
-      (SELECT 1 FROM USU_T119INT X WHERE X.USU_CODEMP = I.USU_CODEMP \
-      AND X.USU_CODFIL = I.USU_CODFIL AND X.USU_NUMORC = I.USU_NUMORC \
-      AND X.USU_SEQINT <> I.USU_SEQINT AND \
-      (X.USU_SITINT <> 'NP' OR COALESCE(X.USU_NUMPED, 0) > 0 \
-      OR COALESCE(X.USU_USUPRC, 0) > 0))");
-    SQL_DefinirInteiro(CINT, "nCodEmp", nCodEmp);
-    SQL_DefinirInteiro(CINT, "nCodFil", nCodFil);
-    SQL_DefinirInteiro(CINT, "nNumOrc", nNumOrc);
-    SQL_DefinirInteiro(CINT, "nSeqInt", nSeqInt);
-    SQL_AbrirCursor(CINT);
-    SQL_RetornarInteiro(CINT, "nPode", nPode);
-    SQL_FecharCursor(CINT);
-    SQL_Destruir(CINT);
-    Se (nPode = 1)
+    conferirOrcamento();
+    Se ((nLiberado = 1) e (nValido = 1))
     {
       dDatPrc = DatSis;
       nHorPrc = HorSis;
@@ -321,26 +367,60 @@ Funcao reivindicar();
       ExecSQLEx("UPDATE USU_T119INT SET \
         USU_DATPRC = :dDatPrc, USU_HORPRC = :nHorPrc, \
         USU_USUPRC = :nUsuPrc, USU_REQENV = :aEnvio, \
-        USU_OBSPRC = 'Solicitacao reivindicada. Nao reenviar sem conferir.' \
+        USU_OBSPRC = 'Lote reservado para envio. Aguardando retorno.' \
         WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
         AND USU_NUMORC = :nNumOrc AND USU_SEQINT = :nSeqInt",
         nErro, aErro);
       conferirSql();
-      Se (nFatal = 0)
-      {
-        nDono = 1;
-      }
     }
   }
-  Se (nTrans = 1)
+}
+
+Funcao conferirOrcamento();
+{
+  nLiberado = 0;
+  SQL_Criar(C_USU_T119OCT);
+  SQL_UsarAbrangencia(C_USU_T119OCT, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
+  SQL_DefinirComando(C_USU_T119OCT, "SELECT USU_T119INT.USU_NUMPED, \
+    USU_T119INT.USU_USUPRC, \
+    COALESCE(LENGTH(TRIM(USU_T119INT.USU_REQENV)), 0) AS nTamEnv \
+    FROM USU_T119OCT INNER JOIN USU_T119INT \
+    ON USU_T119INT.USU_CODEMP = USU_T119OCT.USU_CODEMP \
+    AND USU_T119INT.USU_CODFIL = USU_T119OCT.USU_CODFIL \
+    AND USU_T119INT.USU_NUMORC = USU_T119OCT.USU_NUMORC \
+    WHERE USU_T119OCT.USU_CODEMP = :nCodEmp \
+    AND USU_T119OCT.USU_CODFIL = :nCodFil \
+    AND USU_T119OCT.USU_NUMORC = :nNumOrc \
+    AND USU_T119INT.USU_SEQINT = :nSeqInt \
+    AND USU_T119INT.USU_SITINT = 'NP' \
+    AND USU_T119OCT.USU_SITORC = '4' AND USU_T119OCT.USU_ORCBLO = 'S'");
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nNumOrc", nNumOrc);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nSeqInt", nSeqInt);
+  SQL_AbrirCursor(C_USU_T119OCT);
+  Se (SQL_EOF(C_USU_T119OCT) = 0)
   {
-    FinalizarTransacao();
-    nTrans = 0;
+    nPedFila = 0;
+    nUsuPrc = 0;
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_NUMPED", nPedFila);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_USUPRC", nUsuPrc);
+    SQL_RetornarInteiro(C_USU_T119OCT, "nTamEnv", nTamEnv);
+    /* Nao repetir envio ativo ou interrompido sem reconciliacao. */
+    Se ((nNumPed >= 0) e (nPedFila = nNumPed) e
+        ((nUsuPrc = 0) ou (nTamEnv = 0)))
+    {
+      nLiberado = 1;
+    }
   }
+  SQL_FecharCursor(C_USU_T119OCT);
+  SQL_Destruir(C_USU_T119OCT);
 }
 
 Funcao limparServico();
 {
+  lLote.Limpar();
   /* ExcluirLinha e LinhaAtual sao operacoes documentadas das listas.
      Limpar pais remove os filhos; nao acumular pedidos entre iteracoes. */
   Enquanto (wsPed.pedido.QtdLinhas > 0)
@@ -353,129 +433,115 @@ Funcao limparServico();
     wsPed.respostaPedido.LinhaAtual = 0;
     wsPed.respostaPedido.ExcluirLinha();
   }
+  wsPed.ignorarErrosParcela = "N";
+}
+
+Funcao criarPedido();
+{
   wsPed.pedido.CriarLinha();
-  wsPed.pedido.opeExe = "I";
+  IntParaAlfa(nNumOrc, aNumOrc);
+  wsPed.pedido.ideExt = aNumOrc;
+  aOpeExe = "I";
+  Se (nNumPed > 0)
+  {
+    aOpeExe = "A";
+  }
+  wsPed.pedido.opeExe = aOpeExe;
   wsPed.pedido.codEmp = nCodEmp;
   wsPed.pedido.codFil = nCodFil;
-  wsPed.pedido.numPed = 0;
+  wsPed.pedido.numPed = nNumPed;
   wsPed.pedido.fecPed = "N";
-  wsPed.ignorarErrosParcela = "N";
 }
 
 Funcao montarCabecalho();
 {
-  SQL_Criar(CCAB);
-  SQL_UsarAbrangencia(CCAB, 0);
-  SQL_UsarSQLSenior2(CCAB, 0);
-  SQL_DefinirComando(CCAB, "SELECT COALESCE(USU_CODCLI, 0) AS nCodCli, \
-    COALESCE(USU_CODREP, 0) AS nCodRep, \
-    COALESCE(USU_CODCPG, ' ') AS aCodCpg, \
-    COALESCE(USU_CODFPG, 0) AS nCodFpg, \
-    COALESCE(USU_TIPPED, 0) AS nTipPed, \
-    COALESCE(USU_PRCPED, 0) AS nPrcPed, \
-    COALESCE(USU_TNSPRO, ' ') AS aTnsPro, \
-    USU_DATEMI AS dDatEmi, \
-    USU_DATPRV AS dDatPrv, \
-    COALESCE(USU_SEQENT, 0) AS nSeqEnt, \
-    COALESCE(USU_CODTRA, 0) AS nCodTra, \
-    COALESCE(USU_CODROE, ' ') AS aCodRoe, \
-    COALESCE(USU_CIFFOB, ' ') AS aCifFob, \
-    COALESCE(USU_SOMFRE, ' ') AS aSomFre, \
-    COALESCE(USU_VLRFRE, 0) AS nVlrFre, \
-    COALESCE(USU_VLRFRD, 0) AS nVlrFrd, \
-    COALESCE(USU_VLRSEG, 0) AS nVlrSeg, \
-    COALESCE(USU_VLREMB, 0) AS nVlrEmb, \
-    COALESCE(USU_VLRENC, 0) AS nVlrEnc, \
-    COALESCE(USU_VLROUT, 0) AS nVlrOut, \
-    COALESCE(USU_VLRDAR, 0) AS nVlrDar, \
-    COALESCE(USU_VLROUD, 0) AS nVlrOud, \
-    COALESCE(USU_PERDS1, 0) AS nPerDs1, \
-    COALESCE(USU_PERDS2, 0) AS nPerDs2, \
-    COALESCE(USU_PERDS3, 0) AS nPerDs3, \
-    COALESCE(USU_PERDS4, 0) AS nPerDs4, \
-    COALESCE(USU_PERDS5, 0) AS nPerDs5, \
-    COALESCE(USU_ORCCLI, ' ') AS aOrcCli, \
-    COALESCE(USU_OBSORC, ' ') AS aObsOrc, \
-    COALESCE(USU_TEMPAR, ' ') AS aTemPar, \
-    COALESCE(USU_PGTANT, ' ') AS aPgtAnt, \
-    COALESCE(USU_ACEPAR, ' ') AS aAcePar, \
-    COALESCE(USU_CATCLI, 0) AS nCatCli, \
-    COALESCE(USU_CODMOE, ' ') AS aCodMoe, \
-    COALESCE(USU_TIPFAT, ' ') AS aTipFat, \
-    COALESCE(USU_RESEST, ' ') AS aResEst, \
-    COALESCE(USU_CLICON, 0) AS nCliCon, \
-    COALESCE(USU_NROPRO, 0) AS nNroPro, \
-    COALESCE(USU_IDMAGENTO, 0) AS nIdMag, \
-    COALESCE(USU_VLRLIQ, 0) AS nVlrLiq \
+  SQL_Criar(C_USU_T119OCT);
+  SQL_UsarAbrangencia(C_USU_T119OCT, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
+  SQL_DefinirComando(C_USU_T119OCT, "SELECT USU_NUMPED, USU_CODCLI, \
+    USU_CODREP, USU_CODCPG, USU_CODFPG, USU_TIPPED, USU_PRCPED, \
+    USU_TNSPRO, USU_DATEMI, USU_DATPRV, USU_SEQENT, USU_CODTRA, USU_CODROE, \
+    USU_CIFFOB, USU_SOMFRE, USU_VLRFRE, USU_VLRFRD, USU_VLRSEG, USU_VLREMB, \
+    USU_VLRENC, USU_VLROUT, USU_VLRDAR, USU_VLROUD, USU_PERDS1, USU_PERDS2, \
+    USU_PERDS3, USU_PERDS4, USU_PERDS5, USU_ORCCLI, USU_OBSORC, USU_TEMPAR, \
+    USU_PGTANT, USU_ACEPAR, USU_CATCLI, USU_CODMOE, USU_TIPFAT, USU_RESEST, \
+    USU_CLICON, USU_NROPRO, USU_IDMAGENTO, USU_VLRLIQ, USU_MARABS \
     FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp \
     AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc");
-  SQL_DefinirInteiro(CCAB, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CCAB, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CCAB, "nNumOrc", nNumOrc);
-  SQL_AbrirCursor(CCAB);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_USU_T119OCT);
 
-  Se (SQL_EOF(CCAB) = 0)
+  Se (SQL_EOF(C_USU_T119OCT) = 0)
   {
-    SQL_RetornarInteiro(CCAB, "nCodCli", nCodCli);
-    SQL_RetornarInteiro(CCAB, "nCodRep", nCodRep);
-    SQL_RetornarAlfa(CCAB, "aCodCpg", aCodCpg);
-    SQL_RetornarInteiro(CCAB, "nCodFpg", nCodFpg);
-    SQL_RetornarInteiro(CCAB, "nTipPed", nTipPed);
-    SQL_RetornarInteiro(CCAB, "nPrcPed", nPrcPed);
-    SQL_RetornarAlfa(CCAB, "aTnsPro", aTnsPro);
-    SQL_RetornarData(CCAB, "dDatEmi", dDatEmi);
-    SQL_RetornarData(CCAB, "dDatPrv", dDatPrv);
-    SQL_RetornarInteiro(CCAB, "nSeqEnt", nSeqEnt);
-    SQL_RetornarInteiro(CCAB, "nCodTra", nCodTra);
-    SQL_RetornarAlfa(CCAB, "aCodRoe", aCodRoe);
-    SQL_RetornarAlfa(CCAB, "aCifFob", aCifFob);
-    SQL_RetornarAlfa(CCAB, "aSomFre", aSomFre);
-    SQL_RetornarFlutuante(CCAB, "nVlrFre", nVlrFre);
-    SQL_RetornarFlutuante(CCAB, "nVlrFrd", nVlrFrd);
-    SQL_RetornarFlutuante(CCAB, "nVlrSeg", nVlrSeg);
-    SQL_RetornarFlutuante(CCAB, "nVlrEmb", nVlrEmb);
-    SQL_RetornarFlutuante(CCAB, "nVlrEnc", nVlrEnc);
-    SQL_RetornarFlutuante(CCAB, "nVlrOut", nVlrOut);
-    SQL_RetornarFlutuante(CCAB, "nVlrDar", nVlrDar);
-    SQL_RetornarFlutuante(CCAB, "nVlrOud", nVlrOud);
-    SQL_RetornarFlutuante(CCAB, "nPerDs1", nPerDs1);
-    SQL_RetornarFlutuante(CCAB, "nPerDs2", nPerDs2);
-    SQL_RetornarFlutuante(CCAB, "nPerDs3", nPerDs3);
-    SQL_RetornarFlutuante(CCAB, "nPerDs4", nPerDs4);
-    SQL_RetornarFlutuante(CCAB, "nPerDs5", nPerDs5);
-    SQL_RetornarAlfa(CCAB, "aOrcCli", aOrcCli);
-    SQL_RetornarAlfa(CCAB, "aObsOrc", aObsOrc);
-    SQL_RetornarAlfa(CCAB, "aTemPar", aTemPar);
-    SQL_RetornarAlfa(CCAB, "aPgtAnt", aPgtAnt);
-    SQL_RetornarAlfa(CCAB, "aAcePar", aAcePar);
-    SQL_RetornarInteiro(CCAB, "nCatCli", nCatCli);
-    SQL_RetornarAlfa(CCAB, "aCodMoe", aCodMoe);
-    SQL_RetornarAlfa(CCAB, "aTipFat", aTipFat);
-    SQL_RetornarAlfa(CCAB, "aResEst", aResEst);
-    SQL_RetornarInteiro(CCAB, "nCliCon", nCliCon);
-    SQL_RetornarInteiro(CCAB, "nNroPro", nNroPro);
-    SQL_RetornarInteiro(CCAB, "nIdMag", nIdMag);
-    SQL_RetornarFlutuante(CCAB, "nVlrLiq", nVlrLiq);
+    nPedOrc = 0;
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_NUMPED", nPedOrc);
+    Se (nPedOrc <> nNumPed)
+    {
+      nValido = 0;
+      aMsg = "Pedido da fila difere do orcamento. Conferir vinculo.";
+    }
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_CODCLI", nCodCli);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_CODREP", nCodRep);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_CODCPG", aCodCpg);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_CODFPG", nCodFpg);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_TIPPED", nTipPed);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_PRCPED", nPrcPed);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_TNSPRO", aTnsPro);
+    SQL_RetornarData(C_USU_T119OCT, "USU_DATEMI", dDatEmi);
+    SQL_RetornarData(C_USU_T119OCT, "USU_DATPRV", dDatPrv);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_SEQENT", nSeqEnt);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_CODTRA", nCodTra);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_CODROE", aCodRoe);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_CIFFOB", aCifFob);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_SOMFRE", aSomFre);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLRFRE", nVlrFre);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLRFRD", nVlrFrd);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLRSEG", nVlrSeg);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLREMB", nVlrEmb);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLRENC", nVlrEnc);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLROUT", nVlrOut);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLRDAR", nVlrDar);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLROUD", nVlrOud);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_PERDS1", nPerDs1);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_PERDS2", nPerDs2);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_PERDS3", nPerDs3);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_PERDS4", nPerDs4);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_PERDS5", nPerDs5);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_ORCCLI", aOrcCli);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_OBSORC", aObsOrc);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_TEMPAR", aTemPar);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_PGTANT", aPgtAnt);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_ACEPAR", aAcePar);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_CATCLI", nCatCli);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_CODMOE", aCodMoe);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_TIPFAT", aTipFat);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_RESEST", aResEst);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_CLICON", nCliCon);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_NROPRO", nNroPro);
+    SQL_RetornarInteiro(C_USU_T119OCT, "USU_IDMAGENTO", nIdMag);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLRLIQ", nVlrLiq);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_MARABS", nMarAbs);
 
   }
   Senao
   {
-    nOk = 0;
+    nValido = 0;
     aMsg = "Cabecalho do orcamento nao encontrado.";
   }
-  SQL_FecharCursor(CCAB);
-  SQL_Destruir(CCAB);
-  Se (nOk = 1)
+  SQL_FecharCursor(C_USU_T119OCT);
+  SQL_Destruir(C_USU_T119OCT);
+  Se (nValido = 1)
   {
     LimpaEspacos(aObsOrc);
     Se ((nCodCli <= 0) ou (nCodRep <= 0) ou (nCodTra <= 0) ou
         (nVlrLiq <= 0) ou (aObsOrc = ""))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "Confira cliente, representante, transporte, total e observacao.";
     }
-    IntParaAlfa(nCodCli, aCodCli);
-    wsPed.pedido.codCli = aCodCli;
+    wsPed.pedido.codCli = nCodCli;
     IntParaAlfa(nCodRep, aCodRep);
     wsPed.pedido.codRep = aCodRep;
     wsPed.pedido.codCpg = aCodCpg;
@@ -495,8 +561,7 @@ Funcao montarCabecalho();
       ConverteMascara(3, dDatPrv, aDatPrv, "DD/MM/YYYY");
       wsPed.pedido.datPrv = aDatPrv;
     }
-    IntParaAlfa(nSeqEnt, aSeqEnt);
-    wsPed.pedido.seqEnt = aSeqEnt;
+    wsPed.pedido.seqEnt = nSeqEnt;
     IntParaAlfa(nCodTra, aCodTra);
     wsPed.pedido.codTra = aCodTra;
     wsPed.pedido.codRoe = aCodRoe;
@@ -533,13 +598,16 @@ Funcao montarCabecalho();
     wsPed.pedido.temPar = aTemPar;
     wsPed.pedido.pgtAnt = aPgtAnt;
     wsPed.pedido.acePar = aAcePar;
-    IntParaAlfa(nCatCli, aCatCli);
-    wsPed.pedido.catCli = aCatCli;
+    wsPed.pedido.catCli = nCatCli;
     wsPed.pedido.codMoe = aCodMoe;
 
     wsPed.pedido.usuario.CriarLinha();
     wsPed.pedido.usuario.cmpUsu = "USU_TIPFAT";
     wsPed.pedido.usuario.vlrUsu = aTipFat;
+    wsPed.pedido.usuario.CriarLinha();
+    wsPed.pedido.usuario.cmpUsu = "USU_MARABS";
+    DecimalParaAlfa(nMarAbs, aMarAbs);
+    wsPed.pedido.usuario.vlrUsu = aMarAbs;
     wsPed.pedido.usuario.CriarLinha();
     wsPed.pedido.usuario.cmpUsu = "USU_RESEST";
     wsPed.pedido.usuario.vlrUsu = aResEst;
@@ -561,65 +629,67 @@ Funcao montarCabecalho();
 Funcao montarItens();
 {
   nQtdIte = 0;
-  SQL_Criar(CITE);
-  SQL_UsarAbrangencia(CITE, 0);
-  SQL_UsarSQLSenior2(CITE, 0);
-  SQL_DefinirComando(CITE, "SELECT COALESCE(USU_SEQIPD, 0) AS nSeqIpd, \
-    COALESCE(USU_CODPRO, ' ') AS aCodPro, \
-    COALESCE(USU_CODDER, ' ') AS aCodDer, \
-    COALESCE(USU_TNSPRO, ' ') AS aTnsIte, \
-    COALESCE(USU_CODDEP, ' ') AS aCodDep, \
-    COALESCE(USU_CODTPR, ' ') AS aCodTpr, \
-    COALESCE(USU_QTDORC, 0) AS nQtdOrc, \
-    COALESCE(USU_PREUNI, 0) AS nPreUni, \
-    COALESCE(USU_UNIMED, ' ') AS aUniMed, \
-    COALESCE(USU_CPLIPC, ' ') AS aCplIpc, \
-    COALESCE(USU_ORCCLI, ' ') AS aOrcIte, \
-    COALESCE(USU_SEQPCL, ' ') AS aSeqPcl, \
-    USU_DATENT AS dDatEnt, \
-    COALESCE(USU_PERDSC, 0) AS nPerDsc, \
-    COALESCE(USU_VLRDSC, 0) AS nVlrDsc, \
-    COALESCE(USU_PEROFE, 0) AS nPerOfe, \
-    COALESCE(USU_PERACR, 0) AS nPerAcr, \
-    COALESCE(USU_CODSTR, ' ') AS aCodStr \
-    FROM USU_T119OCI WHERE USU_CODEMP = :nCodEmp \
-    AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
-    ORDER BY USU_CODPRO ASC, USU_SEQIPD ASC");
-  SQL_DefinirInteiro(CITE, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CITE, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CITE, "nNumOrc", nNumOrc);
-  SQL_AbrirCursor(CITE);
+  nIteAlt = 0;
+  SQL_Criar(C_USU_T119OCI);
+  SQL_UsarAbrangencia(C_USU_T119OCI, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCI, 0);
+  SQL_DefinirComando(C_USU_T119OCI, "SELECT IPD.SEQIPD, OCI.USU_SEQIPD, \
+    OCI.USU_CODPRO, OCI.USU_CODDER, OCI.USU_TNSPRO, OCI.USU_CODDEP, \
+    OCI.USU_CODTPR, OCI.USU_QTDORC, OCI.USU_PREUNI, OCI.USU_UNIMED, \
+    OCI.USU_CPLIPC, OCI.USU_ORCCLI, OCI.USU_SEQPCL, OCI.USU_DATENT, \
+    OCI.USU_PERDSC, OCI.USU_VLRDSC, OCI.USU_PEROFE, OCI.USU_PERACR, \
+    OCI.USU_CODSTR \
+    FROM USU_T119OCI OCI LEFT JOIN E120IPD IPD \
+    ON IPD.CODEMP = OCI.USU_CODEMP AND IPD.CODFIL = OCI.USU_CODFIL \
+    AND IPD.NUMPED = :nNumPed AND IPD.SEQIPD = OCI.USU_SEQIPD \
+    AND IPD.CODPRO = OCI.USU_CODPRO \
+    AND COALESCE(IPD.CODDER, ' ') = COALESCE(OCI.USU_CODDER, ' ') \
+    WHERE OCI.USU_CODEMP = :nCodEmp AND OCI.USU_CODFIL = :nCodFil \
+    AND OCI.USU_NUMORC = :nNumOrc \
+    ORDER BY OCI.USU_CODPRO ASC, OCI.USU_SEQIPD ASC");
+  SQL_DefinirInteiro(C_USU_T119OCI, "nNumPed", nNumPed);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_USU_T119OCI);
 
-  Enquanto ((SQL_EOF(CITE) = 0) e (nOk = 1))
+  Enquanto ((SQL_EOF(C_USU_T119OCI) = 0) e (nValido = 1))
   {
-    SQL_RetornarInteiro(CITE, "nSeqIpd", nSeqIpd);
-    SQL_RetornarAlfa(CITE, "aCodPro", aCodPro);
-    SQL_RetornarAlfa(CITE, "aCodDer", aCodDer);
-    SQL_RetornarAlfa(CITE, "aTnsIte", aTnsIte);
-    SQL_RetornarAlfa(CITE, "aCodDep", aCodDep);
-    SQL_RetornarAlfa(CITE, "aCodTpr", aCodTpr);
-    SQL_RetornarFlutuante(CITE, "nQtdOrc", nQtdOrc);
-    SQL_RetornarFlutuante(CITE, "nPreUni", nPreUni);
-    SQL_RetornarAlfa(CITE, "aUniMed", aUniMed);
-    SQL_RetornarAlfa(CITE, "aCplIpc", aCplIpc);
-    SQL_RetornarAlfa(CITE, "aOrcIte", aOrcIte);
-    SQL_RetornarAlfa(CITE, "aSeqPcl", aSeqPcl);
-    SQL_RetornarData(CITE, "dDatEnt", dDatEnt);
-    SQL_RetornarFlutuante(CITE, "nPerDsc", nPerDsc);
-    SQL_RetornarFlutuante(CITE, "nVlrDsc", nVlrDsc);
-    SQL_RetornarFlutuante(CITE, "nPerOfe", nPerOfe);
-    SQL_RetornarFlutuante(CITE, "nPerAcr", nPerAcr);
-    SQL_RetornarAlfa(CITE, "aCodStr", aCodStr);
+    nItePed = 0;
+    SQL_RetornarInteiro(C_USU_T119OCI, "SEQIPD", nItePed);
+    SQL_RetornarInteiro(C_USU_T119OCI, "USU_SEQIPD", nSeqIpd);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_CODPRO", aCodPro);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_CODDER", aCodDer);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_TNSPRO", aTnsIte);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_CODDEP", aCodDep);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_CODTPR", aCodTpr);
+    SQL_RetornarFlutuante(C_USU_T119OCI, "USU_QTDORC", nQtdOrc);
+    SQL_RetornarFlutuante(C_USU_T119OCI, "USU_PREUNI", nPreUni);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_UNIMED", aUniMed);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_CPLIPC", aCplIpc);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_ORCCLI", aOrcIte);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_SEQPCL", aSeqPcl);
+    SQL_RetornarData(C_USU_T119OCI, "USU_DATENT", dDatEnt);
+    SQL_RetornarFlutuante(C_USU_T119OCI, "USU_PERDSC", nPerDsc);
+    SQL_RetornarFlutuante(C_USU_T119OCI, "USU_VLRDSC", nVlrDsc);
+    SQL_RetornarFlutuante(C_USU_T119OCI, "USU_PEROFE", nPerOfe);
+    SQL_RetornarFlutuante(C_USU_T119OCI, "USU_PERACR", nPerAcr);
+    SQL_RetornarAlfa(C_USU_T119OCI, "USU_CODSTR", aCodStr);
 
     Se ((nQtdOrc <= 0) ou (nPreUni <= 0) ou (nSeqIpd <= 0))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "Item com sequencia, quantidade ou preco invalido.";
     }
     Senao
     {
       wsPed.pedido.produto.CriarLinha();
       wsPed.pedido.produto.opeExe = "I";
+      Se ((aOpeExe = "A") e (nItePed = nSeqIpd))
+      {
+        wsPed.pedido.produto.opeExe = "A";
+        nIteAlt++;
+      }
       wsPed.pedido.produto.seqIpd = nSeqIpd;
       wsPed.pedido.produto.codPro = aCodPro;
       wsPed.pedido.produto.codDer = aCodDer;
@@ -657,13 +727,13 @@ Funcao montarItens();
       wsPed.pedido.produto.resEst = aResEst;
       nQtdIte++;
     }
-    SQL_Proximo(CITE);
+    SQL_Proximo(C_USU_T119OCI);
   }
-  SQL_FecharCursor(CITE);
-  SQL_Destruir(CITE);
-  Se (nQtdIte = 0)
+  SQL_FecharCursor(C_USU_T119OCI);
+  SQL_Destruir(C_USU_T119OCI);
+  Se ((nValido = 1) e (nQtdIte = 0))
   {
-    nOk = 0;
+    nValido = 0;
     aMsg = "Orcamento sem produtos para gerar.";
   }
 }
@@ -673,43 +743,56 @@ Funcao montarParcelas();
   Se (aTemPar = "S")
   {
     nQtdPar = 0;
+    nParAlt = 0;
     nTotPar = 0;
-    SQL_Criar(CPAR);
-    SQL_UsarAbrangencia(CPAR, 0);
-    SQL_UsarSQLSenior2(CPAR, 0);
-    SQL_DefinirComando(CPAR, "SELECT COALESCE(USU_SEQPAR, 0) AS nSeqPar, \
-      USU_VCTPAR AS dVctPar, \
-      COALESCE(USU_DIAPAR, 0) AS nDiaPar, \
-      COALESCE(USU_VLRPAR, 0) AS nVlrPar, \
-      COALESCE(USU_PERPAR, 0) AS nPerPar, \
-      COALESCE(USU_CODFPG, 0) AS nFpgPar \
-      FROM USU_T119PAR WHERE USU_CODEMP = :nCodEmp \
-    AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
-    ORDER BY USU_SEQPAR ASC");
-    SQL_DefinirInteiro(CPAR, "nCodEmp", nCodEmp);
-    SQL_DefinirInteiro(CPAR, "nCodFil", nCodFil);
-    SQL_DefinirInteiro(CPAR, "nNumOrc", nNumOrc);
-    SQL_AbrirCursor(CPAR);
+    SQL_Criar(C_USU_T119PAR);
+    SQL_UsarAbrangencia(C_USU_T119PAR, 0);
+    SQL_UsarSQLSenior2(C_USU_T119PAR, 0);
+    SQL_DefinirComando(C_USU_T119PAR, "SELECT E120PAR.SEQPAR, \
+      USU_T119PAR.USU_SEQPAR, USU_T119PAR.USU_VCTPAR, \
+      USU_T119PAR.USU_DIAPAR, USU_T119PAR.USU_VLRPAR, \
+      USU_T119PAR.USU_PERPAR, USU_T119PAR.USU_CODFPG \
+      FROM USU_T119PAR LEFT JOIN E120PAR \
+      ON E120PAR.CODEMP = USU_T119PAR.USU_CODEMP \
+      AND E120PAR.CODFIL = USU_T119PAR.USU_CODFIL \
+      AND E120PAR.NUMPED = :nNumPed \
+      AND E120PAR.SEQPAR = USU_T119PAR.USU_SEQPAR \
+      WHERE USU_T119PAR.USU_CODEMP = :nCodEmp \
+      AND USU_T119PAR.USU_CODFIL = :nCodFil \
+      AND USU_T119PAR.USU_NUMORC = :nNumOrc \
+      ORDER BY USU_T119PAR.USU_SEQPAR ASC");
+    SQL_DefinirInteiro(C_USU_T119PAR, "nNumPed", nNumPed);
+    SQL_DefinirInteiro(C_USU_T119PAR, "nCodEmp", nCodEmp);
+    SQL_DefinirInteiro(C_USU_T119PAR, "nCodFil", nCodFil);
+    SQL_DefinirInteiro(C_USU_T119PAR, "nNumOrc", nNumOrc);
+    SQL_AbrirCursor(C_USU_T119PAR);
 
-    Enquanto ((SQL_EOF(CPAR) = 0) e (nOk = 1))
+    Enquanto ((SQL_EOF(C_USU_T119PAR) = 0) e (nValido = 1))
     {
-      SQL_RetornarInteiro(CPAR, "nSeqPar", nSeqPar);
-      SQL_RetornarData(CPAR, "dVctPar", dVctPar);
-      SQL_RetornarInteiro(CPAR, "nDiaPar", nDiaPar);
-      SQL_RetornarFlutuante(CPAR, "nVlrPar", nVlrPar);
-      SQL_RetornarFlutuante(CPAR, "nPerPar", nPerPar);
-      SQL_RetornarInteiro(CPAR, "nFpgPar", nFpgPar);
+      nParPed = 0;
+      SQL_RetornarInteiro(C_USU_T119PAR, "SEQPAR", nParPed);
+      SQL_RetornarInteiro(C_USU_T119PAR, "USU_SEQPAR", nSeqPar);
+      SQL_RetornarData(C_USU_T119PAR, "USU_VCTPAR", dVctPar);
+      SQL_RetornarInteiro(C_USU_T119PAR, "USU_DIAPAR", nDiaPar);
+      SQL_RetornarFlutuante(C_USU_T119PAR, "USU_VLRPAR", nVlrPar);
+      SQL_RetornarFlutuante(C_USU_T119PAR, "USU_PERPAR", nPerPar);
+      SQL_RetornarInteiro(C_USU_T119PAR, "USU_CODFPG", nFpgPar);
 
       Se ((nSeqPar <= 0) ou (nVlrPar <= 0) ou (nFpgPar <= 0) ou
           ((dVctPar <= 0) e (nDiaPar <= 0)))
       {
-        nOk = 0;
+        nValido = 0;
         aMsg = "Parcela especial invalida.";
       }
       Senao
       {
         wsPed.pedido.parcelas.CriarLinha();
         wsPed.pedido.parcelas.opeExe = "I";
+        Se ((aOpeExe = "A") e (nParPed = nSeqPar))
+        {
+          wsPed.pedido.parcelas.opeExe = "A";
+          nParAlt++;
+        }
         IntParaAlfa(nSeqPar, aSeqPar);
         wsPed.pedido.parcelas.seqPar = aSeqPar;
         Se (dVctPar > 0)
@@ -729,55 +812,107 @@ Funcao montarParcelas();
         nTotPar = nTotPar + nVlrPar;
         nQtdPar++;
       }
-      SQL_Proximo(CPAR);
+      SQL_Proximo(C_USU_T119PAR);
     }
-    SQL_FecharCursor(CPAR);
-    SQL_Destruir(CPAR);
+    SQL_FecharCursor(C_USU_T119PAR);
+    SQL_Destruir(C_USU_T119PAR);
     nTotPar = nTotPar - nVlrLiq;
     ArredondarValor(nTotPar, 2);
-    Se ((nQtdPar = 0) ou (nTotPar <> 0))
+    Se ((nValido = 1) e ((nQtdPar = 0) ou (nTotPar <> 0)))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "Parcelas especiais nao fecham com o liquido do orcamento.";
     }
   }
 }
 
-Funcao executarCriacao();
+Funcao gerarLote();
 {
-  /* Reivindicacao ja confirmada. Nenhuma transacao local aberta. */
+  /* Uma chamada de gravacao por empresa e filial, fora da transacao. */
   wsPed.ModoExecucao = 1;
   wsPed.Executar();
   aErroGer = wsPed.ErroExecucao;
   LimpaEspacos(aErroGer);
+
+  nTemOrc = lLote.Primeiro();
+  Enquanto ((nTemOrc = 1) e (nErroFila = 0))
+  {
+    lerOrcamento();
+    tratarPedido();
+    nTemOrc = lLote.Proximo();
+  }
+}
+
+Funcao tratarPedido();
+{
+  nValido = 1;
+  nFechou = 0;
+  aMsg = "";
+  lerResposta();
+  /* Preservar o vinculo confirmado mesmo com erro nas grades. */
+  Se ((aOpeExe = "I") e (nNumPed > 0))
+  {
+    gravarVinculo();
+  }
+  Se ((nValido = 1) e (nNumPed > 0) e (nErroFila = 0))
+  {
+    conferirItens();
+  }
+  Se ((nValido = 1) e (nNumPed > 0) e (nErroFila = 0))
+  {
+    fecharPedido();
+  }
+  Se (nErroFila = 0)
+  {
+    registrarResultado();
+  }
+}
+
+Funcao lerResposta();
+{
+  /* A ordem das respostas pode diferir da ordem de inclusao. */
+  nQtdRet = 0;
+  nIndRet = 0;
+  Enquanto (nIndRet < wsPed.respostaPedido.QtdLinhas)
+  {
+    wsPed.respostaPedido.LinhaAtual = nIndRet;
+    nOrcRet = wsPed.respostaPedido.ideExt;
+    Se (nOrcRet = nNumOrc)
+    {
+      nPosRet = nIndRet;
+      nQtdRet++;
+    }
+    nIndRet++;
+  }
   Se (aErroGer <> "")
   {
-    nOk = 0;
-    aMsg = "Falha de execucao; conferir eventual pedido criado: " + aErroGer;
+    nValido = 0;
+    aMsg = "Conferir gravacao do lote no Senior. " + aErroGer;
   }
-  Se (wsPed.respostaPedido.QtdLinhas <> 1)
+  Se (nQtdRet <> 1)
   {
-    nOk = 0;
-    aMsg = "Resposta sem pedido unico. Reconciliar antes de qualquer reenvio.";
+    nValido = 0;
+    aMsg = "Retorno ausente ou duplicado para o orcamento. " + aErroGer;
   }
   Senao
   {
-    wsPed.respostaPedido.LinhaAtual = 0;
+    wsPed.respostaPedido.LinhaAtual = nPosRet;
+    nEmpRet = 0;
     aEmpRet = wsPed.respostaPedido.codEmp;
-    AlfaParaInt(aEmpRet, nNumRet);
+    AlfaParaInt(aEmpRet, nEmpRet);
     nFilRet = wsPed.respostaPedido.codFil;
-    Se ((nNumRet <> nCodEmp) ou (nFilRet <> nCodFil))
+    Se ((nEmpRet <> nCodEmp) ou (nFilRet <> nCodFil))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "Empresa/filial do retorno divergente. Reconciliar.";
     }
     Senao
     {
-      nNumPed = wsPed.respostaPedido.numPed;
+      nPedRet = wsPed.respostaPedido.numPed;
       nTipRet = wsPed.respostaPedido.tipRet;
       Se (nTipRet <> 1)
       {
-        nOk = 0;
+        nValido = 0;
         aMsg = wsPed.respostaPedido.msgRet;
         LimpaEspacos(aMsg);
         Se (aMsg = "")
@@ -786,38 +921,62 @@ Funcao executarCriacao();
         }
       }
       conferirRetorno();
-      /* Nao perder numero real mesmo com erro em item/parcela. */
-      Se (nNumPed > 0)
+      Se (aOpeExe = "A")
       {
-        SQL_Criar(CVAL);
-        SQL_UsarAbrangencia(CVAL, 0);
-        SQL_UsarSQLSenior2(CVAL, 0);
-        SQL_DefinirComando(CVAL, "SELECT COUNT(*) AS nValPed FROM E120PED \
-          WHERE CODEMP = :nCodEmp AND CODFIL = :nCodFil \
-          AND NUMPED = :nNumPed AND CODCLI = :nCodCli");
-        SQL_DefinirInteiro(CVAL, "nCodEmp", nCodEmp);
-        SQL_DefinirInteiro(CVAL, "nCodFil", nCodFil);
-        SQL_DefinirInteiro(CVAL, "nNumPed", nNumPed);
-        SQL_DefinirInteiro(CVAL, "nCodCli", nCodCli);
-        SQL_AbrirCursor(CVAL);
-        SQL_RetornarInteiro(CVAL, "nValPed", nValPed);
-        SQL_FecharCursor(CVAL);
-        SQL_Destruir(CVAL);
-        Se (nValPed <> 1)
+        Se ((nPedRet <> nNumPed) e (nTipRet = 1))
         {
-          IntParaAlfa(nNumPed, aNumPed);
-          nNumPed = 0;
-          nOk = 0;
-          aMsg = "Pedido retornado nao confirmado no banco: " + aNumPed;
+          nValido = 0;
+          aMsg = "Pedido retornado difere da fila. Conferir alteracao.";
         }
       }
       Senao
       {
-        nOk = 0;
-        aMsg = "Retorno sem numero real. Reconciliar; nao reenviar.";
+        Se (nPedRet > 0)
+        {
+          /* Preservar criacao confirmada mesmo com erro nas grades. */
+          nNumPed = nPedRet;
+          conferirPedido();
+          Se (nAchouPed = 0)
+          {
+            nNumPed = 0;
+          }
+        }
+        Senao
+        {
+          nValido = 0;
+          Se (aMsg = "")
+          {
+            aMsg = "Retorno sem numero real. Reconciliar antes de reenviar.";
+          }
+        }
       }
     }
   }
+}
+
+Funcao conferirPedido();
+{
+  SQL_Criar(C_E120PED);
+  SQL_UsarAbrangencia(C_E120PED, 0);
+  SQL_UsarSQLSenior2(C_E120PED, 0);
+  SQL_DefinirComando(C_E120PED, "SELECT NUMPED FROM E120PED \
+    WHERE CODEMP = :nCodEmp AND CODFIL = :nCodFil \
+    AND NUMPED = :nNumPed AND CODCLI = :nCodCli");
+  SQL_DefinirInteiro(C_E120PED, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_E120PED, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_E120PED, "nNumPed", nNumPed);
+  SQL_DefinirInteiro(C_E120PED, "nCodCli", nCodCli);
+  SQL_AbrirCursor(C_E120PED);
+  nAchouPed = 1;
+  Se (SQL_EOF(C_E120PED) = 1)
+  {
+    nAchouPed = 0;
+    nValido = 0;
+    IntParaAlfa(nNumPed, aNumPed);
+    aMsg = "Pedido nao confirmado para a filial e cliente: " + aNumPed;
+  }
+  SQL_FecharCursor(C_E120PED);
+  SQL_Destruir(C_E120PED);
 }
 
 Funcao conferirRetorno();
@@ -830,7 +989,7 @@ Funcao conferirRetorno();
     LimpaEspacos(aRetPro);
     Se ((aRetPro <> "") e (aRetPro <> "OK"))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "gridPro: " + aRetPro;
     }
     nLinha++;
@@ -843,7 +1002,7 @@ Funcao conferirRetorno();
     LimpaEspacos(aRetPar);
     Se ((aRetPar <> "") e (aRetPar <> "OK"))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "gridPar: " + aRetPar;
     }
     nLinha++;
@@ -856,7 +1015,7 @@ Funcao conferirRetorno();
     LimpaEspacos(aRetSer);
     Se ((aRetSer <> "") e (aRetSer <> "OK"))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "gridSer: " + aRetSer;
     }
     nLinha++;
@@ -869,53 +1028,90 @@ Funcao conferirRetorno();
     LimpaEspacos(aRetObs);
     Se ((aRetObs <> "") e (aRetObs <> "OK"))
     {
-      nOk = 0;
+      nValido = 0;
       aMsg = "gridObs: " + aRetObs;
     }
     nLinha++;
   }
 }
 
-Funcao conferirItensGerados();
+Funcao contarItens();
 {
-  /* Nao presumir sequencias iguais se o ERP expandir kits/montados. */
-  SQL_Criar(CVAL);
-  SQL_UsarAbrangencia(CVAL, 0);
-  SQL_UsarSQLSenior2(CVAL, 0);
-  SQL_DefinirComando(CVAL, "SELECT COUNT(*) AS nIteReal \
+  SQL_Criar(C_E120IPD);
+  SQL_UsarAbrangencia(C_E120IPD, 0);
+  SQL_UsarSQLSenior2(C_E120IPD, 0);
+  SQL_DefinirComando(C_E120IPD, "SELECT COUNT(*) AS nIteReal \
     FROM E120IPD WHERE CODEMP = :nCodEmp AND CODFIL = :nCodFil \
     AND NUMPED = :nNumPed");
-  SQL_DefinirInteiro(CVAL, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CVAL, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CVAL, "nNumPed", nNumPed);
-  SQL_AbrirCursor(CVAL);
-  SQL_RetornarInteiro(CVAL, "nIteReal", nIteReal);
-  SQL_FecharCursor(CVAL);
-  SQL_Destruir(CVAL);
-  SQL_Criar(CVAL);
-  SQL_UsarAbrangencia(CVAL, 0);
-  SQL_UsarSQLSenior2(CVAL, 0);
-  SQL_DefinirComando(CVAL, "SELECT COUNT(*) AS nIteIgual \
-    FROM USU_T119OCI O INNER JOIN E120IPD P \
-    ON P.CODEMP = O.USU_CODEMP AND P.CODFIL = O.USU_CODFIL \
-    AND P.NUMPED = :nNumPed AND P.SEQIPD = O.USU_SEQIPD \
-    AND P.CODPRO = O.USU_CODPRO \
-    AND COALESCE(P.CODDER, ' ') = COALESCE(O.USU_CODDER, ' ') \
-    AND P.QTDPED = O.USU_QTDORC \
-    WHERE O.USU_CODEMP = :nCodEmp AND O.USU_CODFIL = :nCodFil \
-    AND O.USU_NUMORC = :nNumOrc");
-  SQL_DefinirInteiro(CVAL, "nNumPed", nNumPed);
-  SQL_DefinirInteiro(CVAL, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CVAL, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CVAL, "nNumOrc", nNumOrc);
-  SQL_AbrirCursor(CVAL);
-  SQL_RetornarInteiro(CVAL, "nIteIgual", nIteIgual);
-  SQL_FecharCursor(CVAL);
-  SQL_Destruir(CVAL);
+  SQL_DefinirInteiro(C_E120IPD, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_E120IPD, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_E120IPD, "nNumPed", nNumPed);
+  SQL_AbrirCursor(C_E120IPD);
+  SQL_RetornarInteiro(C_E120IPD, "nIteReal", nIteReal);
+  SQL_FecharCursor(C_E120IPD);
+  SQL_Destruir(C_E120IPD);
+}
+
+Funcao conferirCopia();
+{
+  /* Nao excluir linhas do pedido por ausencia na copia. */
+  contarItens();
+  Se (nIteReal <> nIteAlt)
+  {
+    nValido = 0;
+    aMsg = "Confira itens do pedido ausentes ou divergentes na copia.";
+  }
+  Se ((nValido = 1) e (aTemPar = "S"))
+  {
+    SQL_Criar(C_E120PAR);
+    SQL_UsarAbrangencia(C_E120PAR, 0);
+    SQL_UsarSQLSenior2(C_E120PAR, 0);
+    SQL_DefinirComando(C_E120PAR, "SELECT COUNT(*) AS nParReal \
+      FROM E120PAR WHERE CODEMP = :nCodEmp AND CODFIL = :nCodFil \
+      AND NUMPED = :nNumPed");
+    SQL_DefinirInteiro(C_E120PAR, "nCodEmp", nCodEmp);
+    SQL_DefinirInteiro(C_E120PAR, "nCodFil", nCodFil);
+    SQL_DefinirInteiro(C_E120PAR, "nNumPed", nNumPed);
+    SQL_AbrirCursor(C_E120PAR);
+    SQL_RetornarInteiro(C_E120PAR, "nParReal", nParReal);
+    SQL_FecharCursor(C_E120PAR);
+    SQL_Destruir(C_E120PAR);
+    Se (nParReal <> nParAlt)
+    {
+      nValido = 0;
+      aMsg = "Confira parcelas do pedido ausentes na copia.";
+    }
+  }
+}
+
+Funcao conferirItens();
+{
+  /* Nao presumir sequencias iguais se o ERP expandir kits/montados. */
+  contarItens();
+  SQL_Criar(C_E120IPD);
+  SQL_UsarAbrangencia(C_E120IPD, 0);
+  SQL_UsarSQLSenior2(C_E120IPD, 0);
+  SQL_DefinirComando(C_E120IPD, "SELECT COUNT(*) AS nIteIgual \
+    FROM USU_T119OCI OCI INNER JOIN E120IPD IPD \
+    ON IPD.CODEMP = OCI.USU_CODEMP AND IPD.CODFIL = OCI.USU_CODFIL \
+    AND IPD.NUMPED = :nNumPed AND IPD.SEQIPD = OCI.USU_SEQIPD \
+    AND IPD.CODPRO = OCI.USU_CODPRO \
+    AND COALESCE(IPD.CODDER, ' ') = COALESCE(OCI.USU_CODDER, ' ') \
+    AND IPD.QTDPED = OCI.USU_QTDORC \
+    WHERE OCI.USU_CODEMP = :nCodEmp AND OCI.USU_CODFIL = :nCodFil \
+    AND OCI.USU_NUMORC = :nNumOrc");
+  SQL_DefinirInteiro(C_E120IPD, "nNumPed", nNumPed);
+  SQL_DefinirInteiro(C_E120IPD, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_E120IPD, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_E120IPD, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_E120IPD);
+  SQL_RetornarInteiro(C_E120IPD, "nIteIgual", nIteIgual);
+  SQL_FecharCursor(C_E120IPD);
+  SQL_Destruir(C_E120IPD);
   Se ((nIteReal <> nQtdIte) ou (nIteIgual <> nQtdIte))
   {
-    nOk = 0;
-    aMsg = "Pedido criado com itens/sequencias divergentes. Reconciliar.";
+    nValido = 0;
+    aMsg = "Pedido com itens/sequencias divergentes. Reconciliar.";
   }
 }
 
@@ -927,42 +1123,42 @@ Funcao gravarVinculo();
     WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
     AND USU_NUMORC = :nNumOrc", nErro, aErro);
   conferirSql();
-  Se (nFatal = 0)
+  Se (nErroFila = 0)
   {
-    SQL_Criar(CVAL);
-    SQL_UsarAbrangencia(CVAL, 0);
-    SQL_UsarSQLSenior2(CVAL, 0);
-    SQL_DefinirComando(CVAL, "SELECT COALESCE(USU_NUMPED, 0) AS nVinculo \
+    SQL_Criar(C_USU_T119OCT);
+    SQL_UsarAbrangencia(C_USU_T119OCT, 0);
+    SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
+    SQL_DefinirComando(C_USU_T119OCT, "SELECT USU_NUMPED \
       FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp \
       AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc");
-    SQL_DefinirInteiro(CVAL, "nCodEmp", nCodEmp);
-    SQL_DefinirInteiro(CVAL, "nCodFil", nCodFil);
-    SQL_DefinirInteiro(CVAL, "nNumOrc", nNumOrc);
-    SQL_AbrirCursor(CVAL);
+    SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
+    SQL_DefinirInteiro(C_USU_T119OCT, "nCodFil", nCodFil);
+    SQL_DefinirInteiro(C_USU_T119OCT, "nNumOrc", nNumOrc);
+    SQL_AbrirCursor(C_USU_T119OCT);
     nVinculo = -1;
-    Se (SQL_EOF(CVAL) = 0)
+    Se (SQL_EOF(C_USU_T119OCT) = 0)
     {
-      SQL_RetornarInteiro(CVAL, "nVinculo", nVinculo);
+      SQL_RetornarInteiro(C_USU_T119OCT, "USU_NUMPED", nVinculo);
     }
-    SQL_FecharCursor(CVAL);
-    SQL_Destruir(CVAL);
+    SQL_FecharCursor(C_USU_T119OCT);
+    SQL_Destruir(C_USU_T119OCT);
     Se ((nVinculo <> 0) e (nVinculo <> nNumPed))
     {
       DesfazerTransacao();
       nTrans = 0;
-      nFatal = 1;
+      nErroFila = 1;
       IntParaAlfa(nNumPed, aNumPed);
       aMsg = "Vinculo divergente. Pedido criado: " + aNumPed;
     }
   }
-  Se (nFatal = 0)
+  Se (nErroFila = 0)
   {
     ExecSQLEx("UPDATE USU_T119OCT SET USU_NUMPED = :nNumPed \
       WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
       AND USU_NUMORC = :nNumOrc", nErro, aErro);
     conferirSql();
   }
-  Se (nFatal = 0)
+  Se (nErroFila = 0)
   {
     IntParaAlfa(nNumPed, aNumPed);
     aVinculo = "Pedido criado=" + aNumPed + "; fechamento ainda nao confirmado.";
@@ -1003,56 +1199,57 @@ Funcao fecharPedido();
   wsFec.Executar();
   aErroFec = wsFec.ErroExecucao;
   LimpaEspacos(aErroFec);
-  nOk = 0;
-  aMsg = "Pedido criado. Fechamento nao confirmado; nao gerar novamente.";
+  nValido = 0;
+  aMsg = "Pedido gravado. Fechamento nao confirmado; nao gerar novamente.";
   Se ((aErroFec = "") e (wsFec.respostaPedido.QtdLinhas = 1))
   {
     wsFec.respostaPedido.LinhaAtual = 0;
+    nEmpRet = 0;
     aEmpRet = wsFec.respostaPedido.codEmp;
-    AlfaParaInt(aEmpRet, nNumRet);
+    AlfaParaInt(aEmpRet, nEmpRet);
     Se ((wsFec.respostaPedido.tipRet = 1) e
         (wsFec.respostaPedido.numPed = nNumPed) e
-        (wsFec.respostaPedido.codFil = nCodFil) e (nNumRet = nCodEmp))
+        (wsFec.respostaPedido.codFil = nCodFil) e (nEmpRet = nCodEmp))
     {
-      SQL_Criar(CVAL);
-      SQL_UsarAbrangencia(CVAL, 0);
-      SQL_UsarSQLSenior2(CVAL, 0);
-      SQL_DefinirComando(CVAL, "SELECT SITPED AS nSitPed FROM E120PED \
+      SQL_Criar(C_E120PED);
+      SQL_UsarAbrangencia(C_E120PED, 0);
+      SQL_UsarSQLSenior2(C_E120PED, 0);
+      SQL_DefinirComando(C_E120PED, "SELECT SITPED FROM E120PED \
         WHERE CODEMP = :nCodEmp AND CODFIL = :nCodFil \
         AND NUMPED = :nNumPed");
-      SQL_DefinirInteiro(CVAL, "nCodEmp", nCodEmp);
-      SQL_DefinirInteiro(CVAL, "nCodFil", nCodFil);
-      SQL_DefinirInteiro(CVAL, "nNumPed", nNumPed);
-      SQL_AbrirCursor(CVAL);
+      SQL_DefinirInteiro(C_E120PED, "nCodEmp", nCodEmp);
+      SQL_DefinirInteiro(C_E120PED, "nCodFil", nCodFil);
+      SQL_DefinirInteiro(C_E120PED, "nNumPed", nNumPed);
+      SQL_AbrirCursor(C_E120PED);
       nSitPed = 0;
-      Se (SQL_EOF(CVAL) = 0)
+      Se (SQL_EOF(C_E120PED) = 0)
       {
-        SQL_RetornarInteiro(CVAL, "nSitPed", nSitPed);
+        SQL_RetornarInteiro(C_E120PED, "SITPED", nSitPed);
       }
-      SQL_FecharCursor(CVAL);
-      SQL_Destruir(CVAL);
+      SQL_FecharCursor(C_E120PED);
+      SQL_Destruir(C_E120PED);
       Se ((nSitPed = 1) ou (nSitPed = 2))
       {
-        nOk = 1;
+        nValido = 1;
         nFechou = 1;
-        aMsg = "Pedido gerado e fechado. Conferir aprovacoes no pedido.";
+        aMsg = "Pedido gravado e fechado. Conferir aprovacoes no pedido.";
       }
     }
     Senao
     {
       aMsgFec = wsFec.respostaPedido.msgRet;
-      aMsg = "Pedido criado; erro no fechamento: " + aMsgFec;
+      aMsg = "Pedido gravado; erro no fechamento: " + aMsgFec;
     }
   }
   Senao
   {
     Se (aErroFec <> "")
     {
-      aMsg = "Pedido criado; falha no fechamento: " + aErroFec;
+      aMsg = "Pedido gravado; falha no fechamento: " + aErroFec;
     }
   }
   /* Alguns erros sao devolvidos nas grades, mesmo com cabecalho valido. */
-  Se (nOk = 1)
+  Se (nValido = 1)
   {
     nLinha = 0;
     Enquanto (nLinha < wsFec.respostaPedido.gridPro.QtdLinhas)
@@ -1062,14 +1259,14 @@ Funcao fecharPedido();
       LimpaEspacos(aFecPro);
       Se ((aFecPro <> "") e (aFecPro <> "OK"))
       {
-        nOk = 0;
+        nValido = 0;
         nFechou = 0;
         aMsg = "Fechamento gridPro: " + aFecPro;
       }
       nLinha++;
     }
   }
-  Se (nOk = 1)
+  Se (nValido = 1)
   {
     nLinha = 0;
     Enquanto (nLinha < wsFec.respostaPedido.gridPar.QtdLinhas)
@@ -1079,14 +1276,14 @@ Funcao fecharPedido();
       LimpaEspacos(aFecPar);
       Se ((aFecPar <> "") e (aFecPar <> "OK"))
       {
-        nOk = 0;
+        nValido = 0;
         nFechou = 0;
         aMsg = "Fechamento gridPar: " + aFecPar;
       }
       nLinha++;
     }
   }
-  Se (nOk = 1)
+  Se (nValido = 1)
   {
     nLinha = 0;
     Enquanto (nLinha < wsFec.respostaPedido.gridSer.QtdLinhas)
@@ -1096,14 +1293,14 @@ Funcao fecharPedido();
       LimpaEspacos(aFecSer);
       Se ((aFecSer <> "") e (aFecSer <> "OK"))
       {
-        nOk = 0;
+        nValido = 0;
         nFechou = 0;
         aMsg = "Fechamento gridSer: " + aFecSer;
       }
       nLinha++;
     }
   }
-  Se (nOk = 1)
+  Se (nValido = 1)
   {
     nLinha = 0;
     Enquanto (nLinha < wsFec.respostaPedido.gridObs.QtdLinhas)
@@ -1113,32 +1310,44 @@ Funcao fecharPedido();
       LimpaEspacos(aFecObs);
       Se ((aFecObs <> "") e (aFecObs <> "OK"))
       {
-        nOk = 0;
+        nValido = 0;
         nFechou = 0;
         aMsg = "Fechamento gridObs: " + aFecObs;
       }
       nLinha++;
     }
-  }}
+  }
+}
 
 Funcao registrarResultado();
 {
   aSitFim = "ER";
-  Se ((nOk = 1) e (nFechou = 1))
+  Se ((nValido = 1) e (nFechou = 1))
   {
     aSitFim = aSitOk;
+    Se (aOpeExe = "A")
+    {
+      aMsg = "Pedido alterado e fechado. Conferir aprovacoes no pedido.";
+    }
   }
   aResultado = aMsg;
   CopiarAlfa(aMsg, 1, 200);
-  IniciarTransacao();
-  nTrans = 1;
+  dDatPrc = DatSis;
+  nHorPrc = HorSis;
+  nUsuPrc = CodUsu;
+  Se (nTrans = 0)
+  {
+    IniciarTransacao();
+    nTrans = 1;
+  }
   ExecSQLEx("UPDATE USU_T119INT SET USU_SITINT = :aSitFim, \
-    USU_NUMPED = :nNumPed, USU_OBSPRC = :aMsg, USU_REQREC = :aResultado \
+    USU_DATPRC = :dDatPrc, USU_HORPRC = :nHorPrc, USU_USUPRC = :nUsuPrc, \
+    USU_OBSPRC = :aMsg, USU_REQREC = :aResultado \
     WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
     AND USU_NUMORC = :nNumOrc AND USU_SEQINT = :nSeqInt",
     nErro, aErro);
   conferirSql();
-  Se ((nFatal = 0) e (nOk = 1) e (nFechou = 1))
+  Se ((nErroFila = 0) e (nValido = 1) e (nFechou = 1))
   {
     /* SITORC=5 indica pedido integrado, nao aprovacao de todas as areas.
        Nao substituir valores locais por estimativas: equiparacao separada. */
@@ -1168,8 +1377,8 @@ Funcao conferirSql();
       DesfazerTransacao();
       nTrans = 0;
     }
-    nFatal = 1;
-    nOk = 0;
+    nErroFila = 1;
+    nValido = 0;
     IntParaAlfa(nNumOrc, aNumOrc);
     IntParaAlfa(nNumPed, aNumPed);
     aMsg = "Falha de persistencia. Orcamento " + aNumOrc +

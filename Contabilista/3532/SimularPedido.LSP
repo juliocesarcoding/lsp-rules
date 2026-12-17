@@ -1,6 +1,6 @@
 /*
   Chamado: 3532
-  Alteracao: 10/12/2026
+  Alteracao: 16/12/2026
   Contexto: acao SGI SimularPedido.
   Salvar a edicao da tela antes de ler os dados para simulacao.
   Integracao da margem apos gravar os valores simulados.
@@ -406,8 +406,12 @@ curCab.SQL "SELECT USU_CODEMP, USU_CODFIL, USU_CODCLI, USU_TIPPED, USU_TNSPRO, U
                 USU_VLREMB, USU_VLRENC, USU_VLROUT, USU_VLRDAR, USU_VLROUD, USU_PERDS1, \
                 USU_PERDS2, USU_PERDS3, USU_PERDS4, USU_PERDS5, USU_ORCCLI, USU_OBSORC, \
                 USU_PGTANT, USU_ACEPAR, USU_CATCLI, USU_TEMPAR, USU_CODMOE, USU_TIPFAT, \
-                USU_RESEST, USU_NUMPED, USU_ORCBLO \
-              FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc";
+                USU_RESEST, USU_NUMPED, USU_ORCBLO, USU_SITORC \
+              FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp \
+              AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
+              AND NOT EXISTS (SELECT 1 FROM USU_T119INT \
+                WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+                AND USU_NUMORC = :nNumOrc)";
 curIte.SQL "SELECT USU_SEQIPD, USU_CODPRO, USU_CODDER, USU_TNSPRO, USU_CODDEP, USU_CODTPR, \
                 USU_QTDORC, USU_PREUNI, USU_ORCCLI, USU_SEQPCL, USU_CPLIPC, USU_DATENT, \
                 USU_PERDSC, COALESCE(USU_VLRDSC, 0) AS USU_VLRDSC, \
@@ -421,11 +425,12 @@ Se (curCab.NaoAchou)
   curCab.FecharCursor();
   Mensagem(Erro, "Orçamento não encontrado.");
 }
-Se ((curCab.USU_NUMPED > 0) ou (curCab.USU_ORCBLO = "S"))
+Se ((curCab.USU_SITORC <> "1") ou (curCab.USU_ORCBLO = "S"))
 {
   curCab.FecharCursor();
-  Mensagem(Erro, "Orçamento bloqueado ou com pedido vinculado.");
+  Mensagem(Erro, "Orçamento bloqueado ou fora de edição.");
 }
+nPedOrc = curCab.USU_NUMPED;
 nCabCodEmp = curCab.USU_CODEMP;
 nCabCodFil = curCab.USU_CODFIL;
 nCabCodCli = curCab.USU_CODCLI;
@@ -733,8 +738,12 @@ Se (nErro = 0)
     nErro = 1;
   Senao
   {
-    Se ((curCab.USU_NUMPED > 0) ou (curCab.USU_ORCBLO = "S") ou (curCab.USU_TIPFAT <> aTipFat) ou (curCab.USU_RESEST <> aResEst))
+    Se ((curCab.USU_NUMPED <> nPedOrc) ou (curCab.USU_ORCBLO = "S") ou
+        (curCab.USU_SITORC <> "1") ou (curCab.USU_TIPFAT <> aTipFat) ou
+        (curCab.USU_RESEST <> aResEst))
+    {
       nErro = 1;
+    }
     Se (curCab.USU_CODEMP <> nCabCodEmp)
       nErro = 1;
     Se (curCab.USU_CODFIL <> nCabCodFil)
