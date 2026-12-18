@@ -1,5 +1,13 @@
 # Repository Guidelines
 
+## Gerador de pedidos — 17/12/2026, chamado 3532
+
+- Diretriz vigente de Julio para a fila. Processar NP, inclusive ao retornar de ER com histórico preenchido. Ignorar ER e PR. USU_USUPRC, USU_DATPRC, USU_HORPRC, USU_REQENV, USU_REQREC e USU_OBSPRC não determinam elegibilidade. O estado 4/S do orçamento é validado, com erro explícito se incompatível. O vínculo do cabeçalho determina inclusão (zero) ou alteração (positivo). Uma referência positiva conflitante na fila exige conferência. Não converter alteração em criação. A duplicação para revisão substituiu o requisito de equiparação.
+- Fonte webservices.orcamento.gerarPedidosOrcamento.lsp. Preservados os parâmetros de saída de gerarPedidosOrcamento2. Validar proposta e reler NP sob trava por solicitação. Para alterar, reler E120PED pela empresa, filial, pedido e cliente. Em 1/2 validar quantidades contra QTDPED menos QTDABE e solicitar R em GravarPedidos_13. Verificar chave retornada e SITPED 9 antes de enviar A. Em 9 dispensar R, mantendo a conferência das quantidades. Outras situações e recusas vão para ER sem enviar o pedido no lote. O Senior decide as demais restrições comerciais e fiscais. Fechar individualmente após conferir a gravação. PR exige fechamento confirmado, sem aprovar áreas.
+- Nenhuma tabela adicional. A lista em memória evita enviar o mesmo orçamento ou pedido duas vezes no lote da empresa/filial. A segunda solicitação fica NP para a próxima passagem. A trava da fila termina antes das chamadas ao ERP. Evitar sobreposição do agendador e da execução manual, pois executores distintos podem ler o mesmo NP.
+- Se houver interrupção após criar um pedido e antes de registrar seu vínculo, conferir o ERP e recuperar o vínculo antes de retomar. Se R funcionou e a alteração falhou, o pedido pode estar em 9. Conferir retornos incertos em ER antes de voltar para NP. IdeExt correlaciona o retorno do lote e não garante deduplicação no ERP.
+- Revisão local, sem DDL, compilação ou integração real. Homologar a operação R e o contrato da versão instalada, situações 1/2/9, pedido cancelado, concorrência, retorno fora de ordem, falha após reabertura, retomada e fechamento.
+
 ## Carrinho de orçamento — 17/12/2026, chamado 3532
 
 Parte da tela de orçamento do escopo vigente. Referências na base de conhecimento, ações acSalvaParam, Atualizar e Finalizar, evento AntesAlterar de I_E120PED_Carrinho.sit e regras geraCarrinho e wsAdicionaCarrinhoParcial. O arquivo adicionaCarrinhoParcial.lsp está vazio. Não cadastrar portas adicionais para a pesquisa ou inclusão parcial.

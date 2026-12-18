@@ -1,6 +1,6 @@
 /*
-  Chamado: 3532 - 16/12/2026
-  Contexto: webservice, porta com.senior.cwb.orcamento.gerarPedidosOrcamento.
+  Chamado: 3532 - 17/12/2026
+  Contexto: webservice, porta com.senior.cwb.orcamento.gerarPedidosOrcamento2.
   Sem parametros de entrada. Fila: NP pendente, PR processado, ER erro.
   Um lote por empresa/filial, sem alterar o contexto de execucao.
   IdeExt identifica o orcamento dentro do lote. Uma sequencia por copia.
@@ -10,22 +10,29 @@
   Ordenar por empresa/filial, orcamento e produto/sequencia.
   NP sem pedido inclui. NP com pedido altera o mesmo numero.
   Nao manter transacao local durante Executar de servico.
-  Queda apos reservar a fila exige reconciliacao; nao limpar USU_USUPRC.
-  Grava vinculo antes de tentar fechar. Nao aprova areas.
-  Equiparacao completa continua pendente.
+  Executar sem sobreposicao. A lista protege apenas o lote desta execucao.
+  Conferir pedidos sem vinculo apos interrupcao antes de retomar a fila.
+  Grava vinculo antes de tentar fechar. Nao aprova areas.               
+  R reabre pedidos 1/2 antes de A. Confirmar SITPED 9 antes de alterar.
   Compilar e homologar contrato GravarPedidos_13 antes de agendar.
 */
-Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_13 wsPed;
-Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_13 wsFec;
+Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_18 wsPed;
+Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_18 wsFec;
+Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_18 wsRea;
 Definir Lista lLote;
+Definir Alfa aSitPed;
+Definir Alfa aErroRea;
+Definir Alfa aMsgRea;
 Definir Funcao buscarGrupos();
 Definir Funcao buscarOrcamentos();
 Definir Funcao criarPedido();
 Definir Funcao lerOrcamento();
-Definir Funcao reservarLote();
+Definir Funcao conferirLote();
+Definir Funcao prepararAlteracao();
+Definir Funcao reabilitarPedido();
 Definir Funcao tratarPedido();
 Definir Funcao processarOrcamento();
-Definir Funcao reservarFila();
+Definir Funcao prepararFila();
 Definir Funcao conferirOrcamento();
 Definir Funcao conferirPedido();
 Definir Funcao montarCabecalho();
@@ -146,6 +153,7 @@ lLote.AdicionarCampo("SeqInt", Numero);
 lLote.AdicionarCampo("NumPed", Numero);
 lLote.AdicionarCampo("CodCli", Numero);
 lLote.AdicionarCampo("QtdIte", Numero);
+lLote.AdicionarCampo("Reabriu", Numero);
 lLote.EfetivarCampos();
 aSitOk = "PR";
 Se (CodUsu <= 0)
@@ -189,11 +197,7 @@ Funcao buscarGrupos();
     buscarOrcamentos();
     Se ((nErroFila = 0) e (wsPed.pedido.QtdLinhas > 0))
     {
-      reservarLote();
-      Se ((nErroFila = 0) e (nReservado = 1))
-      {
-        gerarLote();
-      }
+      gerarLote();
     }
     SQL_Proximo(C_USU_T119INT_GRP);
   }
@@ -206,10 +210,13 @@ Funcao buscarOrcamentos();
   SQL_Criar(C_USU_T119INT);
   SQL_UsarAbrangencia(C_USU_T119INT, 0);
   SQL_UsarSQLSenior2(C_USU_T119INT, 0);
-  SQL_DefinirComando(C_USU_T119INT, "SELECT USU_NUMORC, USU_SEQINT, \
-    USU_NUMPED FROM USU_T119INT WHERE USU_CODEMP = :nCodEmp \
-    AND USU_CODFIL = :nCodFil AND USU_SITINT = 'NP' \
-    ORDER BY USU_NUMORC, USU_SEQINT");
+  SQL_DefinirComando(C_USU_T119INT, "SELECT FIL.USU_NUMORC, FIL.USU_SEQINT, \
+    COALESCE(OCT.USU_NUMPED, 0) AS nNumPed \
+    FROM USU_T119INT FIL LEFT JOIN USU_T119OCT OCT \
+    ON OCT.USU_CODEMP = FIL.USU_CODEMP AND OCT.USU_CODFIL = FIL.USU_CODFIL \
+    AND OCT.USU_NUMORC = FIL.USU_NUMORC WHERE FIL.USU_CODEMP = :nCodEmp \
+    AND FIL.USU_CODFIL = :nCodFil AND FIL.USU_SITINT = 'NP' \
+    ORDER BY FIL.USU_NUMORC, FIL.USU_SEQINT");
   SQL_DefinirInteiro(C_USU_T119INT, "nCodEmp", nCodEmp);
   SQL_DefinirInteiro(C_USU_T119INT, "nCodFil", nCodFil);
   SQL_AbrirCursor(C_USU_T119INT);
@@ -218,9 +225,9 @@ Funcao buscarOrcamentos();
     nNumPed = 0;
     SQL_RetornarInteiro(C_USU_T119INT, "USU_NUMORC", nNumOrc);
     SQL_RetornarInteiro(C_USU_T119INT, "USU_SEQINT", nSeqInt);
-    SQL_RetornarInteiro(C_USU_T119INT, "USU_NUMPED", nNumPed);
-    conferirOrcamento();
-    Se (nLiberado = 1)
+    SQL_RetornarInteiro(C_USU_T119INT, "nNumPed", nNumPed);
+    conferirLote();
+    Se (nRepetido = 0)
     {
       processarOrcamento();
     }
@@ -238,6 +245,8 @@ Funcao processarOrcamento();
 {
   nValido = 1;
   nFechou = 0;
+  nReabriu = 0;
+  aMsg = "";
   criarPedido();
   montarCabecalho();
   Se ((nValido = 1) e (aOpeExe = "A"))
@@ -256,7 +265,37 @@ Funcao processarOrcamento();
   {
     conferirCopia();
   }
-  Se (nValido = 1)
+  @ Reler NP sob trava depois de validar a proposta. @
+  IniciarTransacao();
+  nTrans = 1;
+  prepararFila();
+  Se (nTrans = 1)
+  {
+    Se (nLiberado = 0)
+    {
+      DesfazerTransacao();
+      nTrans = 0;
+      nQtdIgn++;
+    }
+    Senao Se (nValido = 0)
+    {
+      registrarResultado();
+    }
+    Senao
+    {
+      FinalizarTransacao();
+      nTrans = 0;
+      Se (aOpeExe = "A")
+      {
+        prepararAlteracao();
+        Se (nValido = 0)
+        {
+          registrarResultado();
+        }
+      }
+    }
+  }
+  Se ((nErroFila = 0) e (nLiberado = 1) e (nValido = 1))
   {
     lLote.Adicionar();
     lLote.NumOrc = nNumOrc;
@@ -264,29 +303,14 @@ Funcao processarOrcamento();
     lLote.NumPed = nNumPed;
     lLote.CodCli = nCodCli;
     lLote.QtdIte = nQtdIte;
+    lLote.Reabriu = nReabriu;
     lLote.Gravar();
   }
   Senao
   {
-    /* Remover apenas a linha invalida e suas grades. */
+    @ Remover apenas este pedido e suas grades, mantendo o restante do lote. @
     wsPed.pedido.LinhaAtual = wsPed.pedido.QtdLinhas - 1;
     wsPed.pedido.ExcluirLinha();
-    IniciarTransacao();
-    nTrans = 1;
-    reservarFila();
-    Se ((nErroFila = 0) e (nLiberado = 1))
-    {
-      registrarResultado();
-    }
-    Senao
-    {
-      Se (nTrans = 1)
-      {
-        DesfazerTransacao();
-        nTrans = 0;
-        nQtdIgn++;
-      }
-    }
   }
 }
 
@@ -297,6 +321,7 @@ Funcao lerOrcamento();
   nNumPed = lLote.NumPed;
   nCodCli = lLote.CodCli;
   nQtdIte = lLote.QtdIte;
+  nReabriu = lLote.Reabriu;
   aOpeExe = "I";
   Se (nNumPed > 0)
   {
@@ -304,40 +329,26 @@ Funcao lerOrcamento();
   }
 }
 
-Funcao reservarLote();
+Funcao conferirLote();
 {
-  /* Confirmar todas as chaves antes do envio. Uma disputa desfaz a reserva. */
-  nReservado = 1;
-  nValido = 1;
-  IniciarTransacao();
-  nTrans = 1;
+  @ A lista e reiniciada por empresa/filial. Deixar repeticoes em NP. @
+  nRepetido = 0;
   nTemOrc = lLote.Primeiro();
-  Enquanto ((nTemOrc = 1) e (nReservado = 1) e (nErroFila = 0))
+  Enquanto ((nTemOrc = 1) e (nRepetido = 0))
   {
-    lerOrcamento();
-    reservarFila();
-    Se (nLiberado = 0)
+    Se ((lLote.NumOrc = nNumOrc) ou
+        ((nNumPed > 0) e (lLote.NumPed = nNumPed)))
     {
-      nReservado = 0;
-    }
-    nTemOrc = lLote.Proximo();
-  }
-  Se (nTrans = 1)
-  {
-    Se (nReservado = 1)
-    {
-      FinalizarTransacao();
+      nRepetido = 1;
     }
     Senao
     {
-      DesfazerTransacao();
-      nQtdIgn = nQtdIgn + wsPed.pedido.QtdLinhas;
+      nTemOrc = lLote.Proximo();
     }
-    nTrans = 0;
   }
 }
 
-Funcao reservarFila();
+Funcao prepararFila();
 {
   nLiberado = 0;
   /* Mesmo bloqueio de cabecalho das regras de edicao/liberacao. */
@@ -349,7 +360,8 @@ Funcao reservarFila();
   {
     ExecSQLEx("UPDATE USU_T119INT SET USU_SITINT = USU_SITINT \
       WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
-      AND USU_NUMORC = :nNumOrc AND USU_SEQINT = :nSeqInt",
+      AND USU_NUMORC = :nNumOrc AND USU_SEQINT = :nSeqInt \
+      AND USU_SITINT = 'NP'",
       nErro, aErro);
     conferirSql();
   }
@@ -358,16 +370,16 @@ Funcao reservarFila();
     conferirOrcamento();
     Se ((nLiberado = 1) e (nValido = 1))
     {
+      nUsuPrc = CodUsu;
       dDatPrc = DatSis;
       nHorPrc = HorSis;
-      nUsuPrc = CodUsu;
       IntParaAlfa(nNumOrc, aNumOrc);
       IntParaAlfa(nSeqInt, aSeqInt);
       aEnvio = "Orcamento=" + aNumOrc + "; sequencia=" + aSeqInt;
       ExecSQLEx("UPDATE USU_T119INT SET \
-        USU_DATPRC = :dDatPrc, USU_HORPRC = :nHorPrc, \
+        USU_NUMPED = :nNumPed, USU_DATPRC = :dDatPrc, USU_HORPRC = :nHorPrc, \
         USU_USUPRC = :nUsuPrc, USU_REQENV = :aEnvio, \
-        USU_OBSPRC = 'Lote reservado para envio. Aguardando retorno.' \
+        USU_OBSPRC = 'Lote preparado para envio. Aguardando retorno.' \
         WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
         AND USU_NUMORC = :nNumOrc AND USU_SEQINT = :nSeqInt",
         nErro, aErro);
@@ -382,19 +394,18 @@ Funcao conferirOrcamento();
   SQL_Criar(C_USU_T119OCT);
   SQL_UsarAbrangencia(C_USU_T119OCT, 0);
   SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
-  SQL_DefinirComando(C_USU_T119OCT, "SELECT USU_T119INT.USU_NUMPED, \
-    USU_T119INT.USU_USUPRC, \
-    COALESCE(LENGTH(TRIM(USU_T119INT.USU_REQENV)), 0) AS nTamEnv \
-    FROM USU_T119OCT INNER JOIN USU_T119INT \
-    ON USU_T119INT.USU_CODEMP = USU_T119OCT.USU_CODEMP \
-    AND USU_T119INT.USU_CODFIL = USU_T119OCT.USU_CODFIL \
-    AND USU_T119INT.USU_NUMORC = USU_T119OCT.USU_NUMORC \
-    WHERE USU_T119OCT.USU_CODEMP = :nCodEmp \
-    AND USU_T119OCT.USU_CODFIL = :nCodFil \
-    AND USU_T119OCT.USU_NUMORC = :nNumOrc \
-    AND USU_T119INT.USU_SEQINT = :nSeqInt \
-    AND USU_T119INT.USU_SITINT = 'NP' \
-    AND USU_T119OCT.USU_SITORC = '4' AND USU_T119OCT.USU_ORCBLO = 'S'");
+  @ Somente NP participa, independentemente do historico da tentativa. @
+  SQL_DefinirComando(C_USU_T119OCT, "SELECT \
+    COALESCE(FIL.USU_NUMPED, 0) AS nPedFila, \
+    COALESCE(OCT.USU_NUMPED, 0) AS nPedOrc, \
+    CASE WHEN OCT.USU_SITORC = '4' AND OCT.USU_ORCBLO = 'S' \
+      THEN 1 ELSE 0 END AS nCabOk \
+    FROM USU_T119INT FIL LEFT JOIN USU_T119OCT OCT \
+    ON OCT.USU_CODEMP = FIL.USU_CODEMP AND OCT.USU_CODFIL = FIL.USU_CODFIL \
+    AND OCT.USU_NUMORC = FIL.USU_NUMORC \
+    WHERE FIL.USU_CODEMP = :nCodEmp AND FIL.USU_CODFIL = :nCodFil \
+    AND FIL.USU_NUMORC = :nNumOrc AND FIL.USU_SEQINT = :nSeqInt \
+    AND FIL.USU_SITINT = 'NP'");
   SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
   SQL_DefinirInteiro(C_USU_T119OCT, "nCodFil", nCodFil);
   SQL_DefinirInteiro(C_USU_T119OCT, "nNumOrc", nNumOrc);
@@ -402,16 +413,20 @@ Funcao conferirOrcamento();
   SQL_AbrirCursor(C_USU_T119OCT);
   Se (SQL_EOF(C_USU_T119OCT) = 0)
   {
-    nPedFila = 0;
-    nUsuPrc = 0;
-    SQL_RetornarInteiro(C_USU_T119OCT, "USU_NUMPED", nPedFila);
-    SQL_RetornarInteiro(C_USU_T119OCT, "USU_USUPRC", nUsuPrc);
-    SQL_RetornarInteiro(C_USU_T119OCT, "nTamEnv", nTamEnv);
-    /* Nao repetir envio ativo ou interrompido sem reconciliacao. */
-    Se ((nNumPed >= 0) e (nPedFila = nNumPed) e
-        ((nUsuPrc = 0) ou (nTamEnv = 0)))
+    nLiberado = 1;
+    SQL_RetornarInteiro(C_USU_T119OCT, "nPedFila", nPedFila);
+    SQL_RetornarInteiro(C_USU_T119OCT, "nPedOrc", nPedOrc);
+    SQL_RetornarInteiro(C_USU_T119OCT, "nCabOk", nCabOk);
+    Se (nCabOk = 0)
     {
-      nLiberado = 1;
+      nValido = 0;
+      aMsg = "Orcamento ausente ou sem liberacao para integracao (4/S).";
+    }
+    Senao Se ((nPedOrc < 0) ou (nPedOrc <> nNumPed) ou
+              ((nPedFila <> 0) e (nPedFila <> nPedOrc)))
+    {
+      nValido = 0;
+      aMsg = "Vinculo alterado ou divergente. Confira o pedido.";
     }
   }
   SQL_FecharCursor(C_USU_T119OCT);
@@ -849,6 +864,10 @@ Funcao tratarPedido();
   nFechou = 0;
   aMsg = "";
   lerResposta();
+  Se ((nReabriu = 1) e (nValido = 0))
+  {
+    aMsg = "Pedido reabilitado. Alteracao nao confirmada. " + aMsg;
+  }
   /* Preservar o vinculo confirmado mesmo com erro nas grades. */
   Se ((aOpeExe = "I") e (nNumPed > 0))
   {
@@ -857,6 +876,10 @@ Funcao tratarPedido();
   Se ((nValido = 1) e (nNumPed > 0) e (nErroFila = 0))
   {
     conferirItens();
+    Se ((nValido = 0) e (aOpeExe = "A"))
+    {
+      aMsg = "Alteracao enviada. Fechamento pendente. " + aMsg;
+    }
   }
   Se ((nValido = 1) e (nNumPed > 0) e (nErroFila = 0))
   {
@@ -959,7 +982,8 @@ Funcao conferirPedido();
   SQL_Criar(C_E120PED);
   SQL_UsarAbrangencia(C_E120PED, 0);
   SQL_UsarSQLSenior2(C_E120PED, 0);
-  SQL_DefinirComando(C_E120PED, "SELECT NUMPED FROM E120PED \
+  nSitPed = 0;
+  SQL_DefinirComando(C_E120PED, "SELECT SITPED FROM E120PED \
     WHERE CODEMP = :nCodEmp AND CODFIL = :nCodFil \
     AND NUMPED = :nNumPed AND CODCLI = :nCodCli");
   SQL_DefinirInteiro(C_E120PED, "nCodEmp", nCodEmp);
@@ -975,8 +999,120 @@ Funcao conferirPedido();
     IntParaAlfa(nNumPed, aNumPed);
     aMsg = "Pedido nao confirmado para a filial e cliente: " + aNumPed;
   }
+  Senao
+  {
+    SQL_RetornarInteiro(C_E120PED, "SITPED", nSitPed);
+  }
   SQL_FecharCursor(C_E120PED);
   SQL_Destruir(C_E120PED);
+}
+
+Funcao prepararAlteracao();
+{
+  @ Reconsultar o pedido real apos conferir a fila e fora da transacao local. @
+  conferirPedido();
+  Se (nValido = 1)
+  {
+    Se ((nSitPed = 1) ou (nSitPed = 2) ou (nSitPed = 9))
+    {
+      @ Nunca propor quantidade inferior ao que ja saiu do saldo aberto. @
+      SQL_Criar(C_E120IPD);
+      SQL_UsarAbrangencia(C_E120IPD, 0);
+      SQL_UsarSQLSenior2(C_E120IPD, 0);
+      SQL_DefinirComando(C_E120IPD, "SELECT COUNT(*) AS nRestricao \
+        FROM E120IPD IPD LEFT JOIN USU_T119OCI OCI \
+        ON OCI.USU_CODEMP = IPD.CODEMP AND OCI.USU_CODFIL = IPD.CODFIL \
+        AND OCI.USU_NUMORC = :nNumOrc AND OCI.USU_SEQIPD = IPD.SEQIPD \
+        AND OCI.USU_CODPRO = IPD.CODPRO \
+        AND COALESCE(OCI.USU_CODDER, ' ') = COALESCE(IPD.CODDER, ' ') \
+        WHERE IPD.CODEMP = :nCodEmp AND IPD.CODFIL = :nCodFil \
+        AND IPD.NUMPED = :nNumPed AND (OCI.USU_SEQIPD IS NULL \
+        OR OCI.USU_QTDORC < IPD.QTDPED - COALESCE(IPD.QTDABE, 0))");
+      SQL_DefinirInteiro(C_E120IPD, "nCodEmp", nCodEmp);
+      SQL_DefinirInteiro(C_E120IPD, "nCodFil", nCodFil);
+      SQL_DefinirInteiro(C_E120IPD, "nNumOrc", nNumOrc);
+      SQL_DefinirInteiro(C_E120IPD, "nNumPed", nNumPed);
+      SQL_AbrirCursor(C_E120IPD);
+      SQL_RetornarInteiro(C_E120IPD, "nRestricao", nRestricao);
+      SQL_FecharCursor(C_E120IPD);
+      SQL_Destruir(C_E120IPD);
+      Se (nRestricao > 0)
+      {
+        nValido = 0;
+        aMsg = "Item divergente ou quantidade menor que a ja baixada.";
+      }
+      Senao Se (nSitPed <> 9)
+      {
+        reabilitarPedido();
+      }
+    }
+    Senao
+    {
+      nValido = 0;
+      IntParaAlfa(nSitPed, aSitPed);
+      aMsg = "Situacao do pedido nao permite alteracao automatica: " + aSitPed;
+    }
+  }
+}
+
+Funcao reabilitarPedido();
+{
+  Enquanto (wsRea.pedido.QtdLinhas > 0)
+  {
+    wsRea.pedido.LinhaAtual = 0;
+    wsRea.pedido.ExcluirLinha();
+  }
+  Enquanto (wsRea.respostaPedido.QtdLinhas > 0)
+  {
+    wsRea.respostaPedido.LinhaAtual = 0;
+    wsRea.respostaPedido.ExcluirLinha();
+  }
+  wsRea.pedido.CriarLinha();
+  wsRea.pedido.opeExe = "A";
+  wsRea.pedido.codEmp = nCodEmp;
+  wsRea.pedido.codFil = nCodFil;
+  wsRea.pedido.numPed = nNumPed;
+  wsRea.pedido.fecPed = "N";
+  wsRea.pedido.sitped = 9;  
+  wsRea.ModoExecucao = 1;
+  wsRea.Executar();
+  aErroRea = wsRea.ErroExecucao;
+  LimpaEspacos(aErroRea);
+  nValido = 0;
+  aMsg = "Reabilitacao sem confirmacao. Conferir o pedido. " + aErroRea;
+  Se ((aErroRea = "") e (wsRea.respostaPedido.QtdLinhas = 1))
+  {
+    wsRea.respostaPedido.LinhaAtual = 0;
+    nEmpRet = 0;
+    aEmpRet = wsRea.respostaPedido.codEmp;
+    AlfaParaInt(aEmpRet, nEmpRet);
+    Se ((wsRea.respostaPedido.tipRet = 1) e (nEmpRet = nCodEmp) e
+        (wsRea.respostaPedido.codFil = nCodFil) e
+        (wsRea.respostaPedido.numPed = nNumPed))
+    {
+      conferirPedido();
+      Se ((nAchouPed = 1) e (nSitPed = 9))
+      {
+        nValido = 1;
+        nReabriu = 1;
+        aMsg = "";
+      }
+      Senao
+      {
+        aMsg = "Reabilitacao retornou sucesso sem confirmar SITPED 9.";
+      }
+    }
+    Senao
+    {
+      aMsgRea = wsRea.respostaPedido.msgRet;
+      LimpaEspacos(aMsgRea);
+      Se (aMsgRea = "")
+      {
+        aMsgRea = wsRea.respostaPedido.retorno;
+      }
+      aMsg = "Erro ou chave divergente na reabilitacao. " + aMsgRea;
+    }
+  }
 }
 
 Funcao conferirRetorno();

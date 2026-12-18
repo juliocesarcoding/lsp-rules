@@ -1,6 +1,9 @@
 Definir interno.com.senior.cwb.umentor.getToken getToken;
 Definir Alfa C_USU_TINT34FUN;
+Definir Alfa C_USU_TINT34FUN_JSON;
 Definir Alfa C_R034FUN;
+Definir Numero nVigente;
+Definir Numero nSitAfa;
 Definir Alfa aUrl;
 Definir Alfa aToken;
 Definir Alfa aHttp;
@@ -11,6 +14,7 @@ Definir Alfa aNumCad;
 Definir Numero nCodInt;
 Definir Numero nIdRet;
 Definir Numero nHttp;
+Definir Alfa aJsonRet;
 Definir Numero nErro;
 Definir Alfa aErro;
 Definir Numero nFalhas;
@@ -36,6 +40,7 @@ Definir Alfa aMatRet;
 Definir Alfa aDataRet;
 
 Definir Funcao EnviarPendencias();
+Definir Funcao VerificarVinculo();
 Definir Funcao MontarJson();
 Definir Funcao Enviar();
 Definir Funcao TratarRetorno();
@@ -54,18 +59,18 @@ Definir Alfa aTipoOpe;
 
 Definir Funcao Integrar();
 
-aTipoOpe = IntegrarColaboradores.TipoOperacao;
-nEmpFiltro = IntegrarColaboradores.NumEmp;
-nTipFiltro = IntegrarColaboradores.TipCol;
-nCadFiltro = IntegrarColaboradores.NumCad;
+aTipoOpe = IntegrarColaboradores_2.TipoOperacao;
+nEmpFiltro = IntegrarColaboradores_2.NumEmp;
+nTipFiltro = IntegrarColaboradores_2.TipCol;
+nCadFiltro = IntegrarColaboradores_2.NumCad;
 
 Se ((aTipoOpe <> "I") E (aTipoOpe <> "U"))
 {
-  IntegrarColaboradores.Mensagem = "Operação inválida. Informe I ou U.";
+  IntegrarColaboradores_2.Mensagem = "Operação inválida. Informe I ou U.";
 }
 Senao
 {
-  IntegrarColaboradores.Mensagem = "Sem pendências elegíveis.";
+  IntegrarColaboradores_2.Mensagem = "Sem pendências elegíveis.";
   SQL_Criar(C_USU_TUMECFG);
   SQL_UsarAbrangencia(C_USU_TUMECFG, 0);
   SQL_UsarSQLSenior2(C_USU_TUMECFG, 0);
@@ -90,7 +95,7 @@ Senao
   {
     IntParaAlfa(nEnvios, aEnvios);
     IntParaAlfa(nFalhas, aFalhas);
-    IntegrarColaboradores.Mensagem = "Envios: " + aEnvios +
+    IntegrarColaboradores_2.Mensagem = "Envios: " + aEnvios +
       ". Falhas: " + aFalhas + ". " + aFalhaLog;
   }
 }
@@ -108,7 +113,7 @@ Funcao Integrar();
   Senao
   {
     nFalhas++;
-    IntegrarColaboradores.Mensagem = getToken.mensagemUmentor;
+    IntegrarColaboradores_2.Mensagem = getToken.mensagemUmentor;
   }
 }
 
@@ -138,8 +143,13 @@ Funcao EnviarPendencias();
     SQL_RetornarInteiro(C_USU_TINT34FUN, "USU_TIPCOL", nTipCol);
     SQL_RetornarInteiro(C_USU_TINT34FUN, "USU_NUMCAD", nNumCad);
     SQL_RetornarAlfa(C_USU_TINT34FUN, "USU_NUMCPF", aNumCpf);
-    IntParaAlfa(nNumCad, aNumCad);
-    MontarJson();
+    aDados = "";
+    VerificarVinculo();
+    Se (nVigente = 1)
+    {
+      IntParaAlfa(nNumCad, aNumCad);
+      MontarJson();
+    }
     Se (aDados <> "")
     {
       Enviar();
@@ -154,14 +164,46 @@ Funcao EnviarPendencias();
   SQL_Destruir(C_USU_TINT34FUN);
 }
 
-Funcao MontarJson();
+Funcao VerificarVinculo();
 {
-  @ Conferir o vínculo no Senior inclusive fora da fila de pendências. @
-  aDados = "";
+  @ A readmissão pode ainda não estar na fila de integração. @
+  nVigente = 0;
   SQL_Criar(C_R034FUN);
   SQL_UsarAbrangencia(C_R034FUN, 0);
   SQL_UsarSQLSenior2(C_R034FUN, 0);
   SQL_DefinirComando(C_R034FUN,
+    "SELECT SITAFA FROM R034FUN \
+      WHERE NUMEMP = :nNumEmp AND TIPCOL = :nTipCol AND NUMCAD = :nNumCad \
+        AND NUMCPF = :aNumCpf AND NUMCPF > 0 \
+        AND DATADM <= TRUNC(SYSDATE) \
+        AND NOT EXISTS ( \
+            SELECT 1 FROM R034FUN FUN \
+             WHERE FUN.NUMEMP = R034FUN.NUMEMP \
+               AND FUN.NUMCPF = R034FUN.NUMCPF \
+               AND FUN.DATADM <= TRUNC(SYSDATE) \
+               AND (FUN.DATADM > R034FUN.DATADM \
+                    OR (FUN.DATADM = R034FUN.DATADM \
+                        AND FUN.SITAFA <> 7 AND R034FUN.SITAFA = 7)))");
+  SQL_DefinirInteiro(C_R034FUN, "nNumEmp", nNumEmp);
+  SQL_DefinirInteiro(C_R034FUN, "nTipCol", nTipCol);
+  SQL_DefinirInteiro(C_R034FUN, "nNumCad", nNumCad);
+  SQL_DefinirAlfa(C_R034FUN, "aNumCpf", aNumCpf);
+  SQL_AbrirCursor(C_R034FUN);
+  Se (SQL_EOF(C_R034FUN) = 0)
+  {
+    SQL_RetornarInteiro(C_R034FUN, "SITAFA", nSitAfa);
+    nVigente = 1;
+  }
+  SQL_FecharCursor(C_R034FUN);
+  SQL_Destruir(C_R034FUN);
+}
+
+Funcao MontarJson();
+{
+  SQL_Criar(C_USU_TINT34FUN_JSON);
+  SQL_UsarAbrangencia(C_USU_TINT34FUN_JSON, 0);
+  SQL_UsarSQLSenior2(C_USU_TINT34FUN_JSON, 0);
+  SQL_DefinirComando(C_USU_TINT34FUN_JSON,
     "SELECT NVL(USU_CODINT, 0) AS USU_CODINT, JSON_OBJECT( \
       'colaboradores' VALUE JSON_ARRAY(JSON_OBJECT( \
         'nome' VALUE USU_NOMFUN, \
@@ -183,7 +225,7 @@ Funcao MontarJson();
                           ELSE 'Não informado' END, \
         'dataAdmissao' VALUE TO_CHAR(USU_DATADM, 'DD/MM/YYYY'), \
         'dataNascimento' VALUE TO_CHAR(USU_DATNAS, 'DD/MM/YYYY'), \
-        'desligamento' VALUE CASE WHEN SITAFA IN (3,5,6,7,22,24) \
+        'desligamento' VALUE CASE WHEN :nSitAfa IN (3,5,6,7,22,24) \
                              THEN 'true' ELSE 'false' END FORMAT JSON, \
         'cargos' VALUE ( \
           SELECT JSON_ARRAYAGG(JSON_OBJECT( \
@@ -198,35 +240,25 @@ Funcao MontarJson();
         'area' VALUE JSON_OBJECT('descricaoIntegracao' VALUE USU_POSTRA) \
         RETURNING CLOB) RETURNING CLOB) RETURNING CLOB) AS DADOS \
        FROM USU_TINT34FUN \
-       JOIN R034FUN ON NUMEMP = USU_NUMEMP AND TIPCOL = USU_TIPCOL \
-        AND NUMCAD = USU_NUMCAD \
       WHERE USU_NUMEMP = :nNumEmp AND USU_TIPCOL = :nTipCol \
         AND USU_NUMCAD = :nNumCad AND USU_TIPOPE = :aTipoOpe \
-        AND USU_NUMCPF = :aNumCpf AND NUMCPF = USU_NUMCPF \
-        AND NUMCPF > 0 AND DATADM <= TRUNC(SYSDATE) \
+        AND USU_NUMCPF = :aNumCpf \
         AND (USU_SITREG = 'NP' \
-             OR (USU_SITREG = 'ER' AND USU_TIPOPE = 'I')) \
-        AND NOT EXISTS ( \
-            SELECT 1 FROM R034FUN FUN \
-             WHERE FUN.NUMEMP = R034FUN.NUMEMP \
-               AND FUN.NUMCPF = R034FUN.NUMCPF \
-               AND FUN.DATADM <= TRUNC(SYSDATE) \
-               AND (FUN.DATADM > R034FUN.DATADM \
-                    OR (FUN.DATADM = R034FUN.DATADM \
-                        AND FUN.SITAFA <> 7 AND R034FUN.SITAFA = 7)))");
-  SQL_DefinirAlfa(C_R034FUN, "aNumCpf", aNumCpf);
-  SQL_DefinirInteiro(C_R034FUN, "nNumEmp", nNumEmp);
-  SQL_DefinirInteiro(C_R034FUN, "nTipCol", nTipCol);
-  SQL_DefinirInteiro(C_R034FUN, "nNumCad", nNumCad);
-  SQL_DefinirAlfa(C_R034FUN, "aTipoOpe", aTipoOpe);
-  SQL_AbrirCursor(C_R034FUN);
-  Se (SQL_EOF(C_R034FUN) = 0)
+             OR (USU_SITREG = 'ER' AND USU_TIPOPE = 'I'))");
+  SQL_DefinirAlfa(C_USU_TINT34FUN_JSON, "aNumCpf", aNumCpf);
+  SQL_DefinirInteiro(C_USU_TINT34FUN_JSON, "nSitAfa", nSitAfa);
+  SQL_DefinirInteiro(C_USU_TINT34FUN_JSON, "nNumEmp", nNumEmp);
+  SQL_DefinirInteiro(C_USU_TINT34FUN_JSON, "nTipCol", nTipCol);
+  SQL_DefinirInteiro(C_USU_TINT34FUN_JSON, "nNumCad", nNumCad);
+  SQL_DefinirAlfa(C_USU_TINT34FUN_JSON, "aTipoOpe", aTipoOpe);
+  SQL_AbrirCursor(C_USU_TINT34FUN_JSON);
+  Se (SQL_EOF(C_USU_TINT34FUN_JSON) = 0)
   {
-    SQL_RetornarInteiro(C_R034FUN, "USU_CODINT", nCodInt);
-    SQL_RetornarAlfa(C_R034FUN, "DADOS", aDados);
+    SQL_RetornarInteiro(C_USU_TINT34FUN_JSON, "USU_CODINT", nCodInt);
+    SQL_RetornarAlfa(C_USU_TINT34FUN_JSON, "DADOS", aDados);
   }
-  SQL_FecharCursor(C_R034FUN);
-  SQL_Destruir(C_R034FUN);
+  SQL_FecharCursor(C_USU_TINT34FUN_JSON);
+  SQL_Destruir(C_USU_TINT34FUN_JSON);
 }
 
 Funcao Enviar();
@@ -260,35 +292,46 @@ Funcao TratarRetorno();
   Se ((nHttp >= 200) E (nHttp < 300))
   {
     aMotivo = "Retorno sem confirmação individual da Umentor.";
-    Se (aRetorno <> "")
+  }
+  @ O PUT pode retornar qualquer uma das quatro listas para I ou U. @
+  aJsonRet = aRetorno;
+  LimpaEspacos(aJsonRet);
+  Se (aJsonRet <> "")
+  {
+    CopiarAlfa(aJsonRet, 1, 1);
+  }
+  Se ((aJsonRet = "{") E (nHttp > 0))
+  {
+    hasKeyJSON(aRetorno, "colaboradores", nTem);
+    Se (nTem = 1)
     {
-      hasKeyJSON(aRetorno, "colaboradores", nTem);
+      getJSONObj(aRetorno, "colaboradores", aColab);
+      aChave = "inseridos";
+      LerLista();
+      aChave = "atualizados";
+      LerLista();
+      aChave = "naoInseridos";
+      LerLista();
+      aChave = "naoAtualizados";
+      LerLista();
+    }
+    Senao
+    {
+      hasKeyJSON(aRetorno, "mensagem", nTem);
       Se (nTem = 1)
       {
-        getJSONObj(aRetorno, "colaboradores", aColab);
-        aChave = "inseridos";
-        LerLista();
-        aChave = "atualizados";
-        LerLista();
-        aChave = "naoInseridos";
-        LerLista();
-        aChave = "naoAtualizados";
-        LerLista();
-      }
-      Senao
-      {
-        hasKeyJSON(aRetorno, "mensagem", nTem);
-        Se (nTem = 1)
-        {
-          getJSONString(aRetorno, "mensagem", aMotivo);
-        }
+        getJSONString(aRetorno, "mensagem", aMotivo);
       }
     }
-    Se (nTotal > 1)
-    {
-      aMotivo = "A Umentor retornou mais de um resultado para o vínculo.";
-    }
-    Senao Se ((nTotal = 1) E (nIdRet > 0))
+  }
+  Se (nTotal > 1)
+  {
+    aResultado = "";
+    aMotivo = "A Umentor retornou mais de um resultado para o vínculo.";
+  }
+  Senao Se ((nHttp >= 200) E (nHttp < 300) E (nTotal = 1))
+  {
+    Se (nIdRet > 0)
     {
       Se ((nCodInt > 0) E (nIdRet <> nCodInt))
       {
@@ -350,6 +393,7 @@ Funcao LerLista();
       }
       Senao
       {
+        aMotivo = "A Umentor recusou o envio sem informar o motivo.";
         hasKeyJSON(aItem, "motivo", nTem);
         Se (nTem = 1)
         {
@@ -379,17 +423,27 @@ Funcao GravarLog();
 
 Funcao GravarRetorno();
 {
-  @ Em erro preservar o código confirmado antes desta tentativa. @
-  ExecSQLEx("UPDATE USU_TINT34FUN \
-    SET USU_SITREG = :aSitReg, USU_DATALT = :dDatAtu, \
-        USU_HORALT = :nHorAtu, \
-        USU_CODINT = CASE WHEN :aSitReg = 'PR' THEN :nIdRet \
-                          ELSE USU_CODINT END, \
-        USU_REQENV = :aDados, USU_OBSREG = :aMotivo \
-    WHERE USU_NUMEMP = :nNumEmp AND USU_TIPCOL = :nTipCol \
-      AND USU_NUMCAD = :nNumCad AND USU_TIPOPE = :aTipoOpe \
-      AND USU_NUMCPF = :aNumCpf \
-      AND USU_SITREG IN ('NP','ER')", nErro, aErro);
+  Se (aSitReg = "PR")
+  {
+    ExecSQLEx("UPDATE USU_TINT34FUN \
+      SET USU_SITREG = 'PR', USU_DATALT = :dDatAtu, USU_HORALT = :nHorAtu, \
+          USU_CODINT = :nIdRet, USU_REQENV = :aDados, USU_OBSREG = :aMotivo \
+      WHERE USU_NUMEMP = :nNumEmp AND USU_TIPCOL = :nTipCol \
+        AND USU_NUMCAD = :nNumCad AND USU_TIPOPE = :aTipoOpe \
+        AND USU_NUMCPF = :aNumCpf \
+        AND USU_SITREG IN ('NP','ER')", nErro, aErro);
+  }
+  Senao
+  {
+    @ Preservar o ID confirmado em uma integração anterior. @
+    ExecSQLEx("UPDATE USU_TINT34FUN \
+      SET USU_SITREG = 'ER', USU_DATALT = :dDatAtu, USU_HORALT = :nHorAtu, \
+          USU_REQENV = :aDados, USU_OBSREG = :aMotivo \
+      WHERE USU_NUMEMP = :nNumEmp AND USU_TIPCOL = :nTipCol \
+        AND USU_NUMCAD = :nNumCad AND USU_TIPOPE = :aTipoOpe \
+        AND USU_NUMCPF = :aNumCpf \
+        AND USU_SITREG IN ('NP','ER')", nErro, aErro);
+  }
   Se (nErro <> 0)
   {
     aSitReg = "ER";
@@ -403,34 +457,33 @@ Funcao InformarRetorno();
   {
     Se (aResultado = "inseridos")
     {
-      IntegrarColaboradores.Inseridos.CriarLinha();
-      IntegrarColaboradores.Inseridos.idIntegracao = nIdRet;
-      IntegrarColaboradores.Inseridos.Matricula = aNumCad;
-      IntegrarColaboradores.Inseridos.atualizadoEm = aDataRet;
+      IntegrarColaboradores_2.Inseridos.CriarLinha();
+      IntegrarColaboradores_2.Inseridos.idIntegracao = nIdRet;
+      IntegrarColaboradores_2.Inseridos.Matricula = aNumCad;
+      IntegrarColaboradores_2.Inseridos.atualizadoEm = aDataRet;
     }
-    Senao
+    Senao Se (aResultado = "atualizados")
     {
-      IntegrarColaboradores.Atualizados.CriarLinha();
-      IntegrarColaboradores.Atualizados.idIntegracao = nIdRet;
-      IntegrarColaboradores.Atualizados.Matricula = aNumCad;
-      IntegrarColaboradores.Atualizados.atualizadoEm = aDataRet;
+      IntegrarColaboradores_2.Atualizados.CriarLinha();
+      IntegrarColaboradores_2.Atualizados.idIntegracao = nIdRet;
+      IntegrarColaboradores_2.Atualizados.Matricula = aNumCad;
+      IntegrarColaboradores_2.Atualizados.atualizadoEm = aDataRet;
     }
   }
   Senao
   {
     nFalhas++;
-    Se ((aResultado = "naoInseridos") OU
-        ((aResultado <> "naoAtualizados") E (aTipoOpe = "I")))
+    Se (aResultado = "naoInseridos")
     {
-      IntegrarColaboradores.NaoInseridos.CriarLinha();
-      IntegrarColaboradores.NaoInseridos.motivoErro = aMotivo;
-      IntegrarColaboradores.NaoInseridos.descricaoIntegracao = aNumCpf;
+      IntegrarColaboradores_2.NaoInseridos.CriarLinha();
+      IntegrarColaboradores_2.NaoInseridos.motivoErro = aMotivo;
+      IntegrarColaboradores_2.NaoInseridos.descricaoIntegracao = aNumCpf;
     }
-    Senao
+    Senao Se (aResultado = "naoAtualizados")
     {
-      IntegrarColaboradores.NaoAtualizados.CriarLinha();
-      IntegrarColaboradores.NaoAtualizados.motivoErro = aMotivo;
-      IntegrarColaboradores.NaoAtualizados.descricaoIntegracao = aNumCpf;
+      IntegrarColaboradores_2.NaoAtualizados.CriarLinha();
+      IntegrarColaboradores_2.NaoAtualizados.motivoErro = aMotivo;
+      IntegrarColaboradores_2.NaoAtualizados.descricaoIntegracao = aNumCpf;
     }
   }
 }
