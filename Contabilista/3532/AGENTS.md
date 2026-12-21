@@ -1,5 +1,15 @@
 # Repository Guidelines
 
+## Acompanhamento do chamado 3532
+
+Diversos 2.3 em 21/12/2026. Cópia ORCAMENTO_PEDIDO_DIVERSOS.sit na pasta do chamado preparada a partir da exportação em base_conhecimento. CalculaDesconto usa tela-acao-calculaDesconto.lsp com nVlrDesc. Edição de USU_VLRDPR quando USU_SITORC = '1' AND (nCheckDesc=0 OR nVlrDesc=0). Evento da tabela em evento-tabela-usu_t119oct-diversos.lsp permite cópia com pedido em edição, desbloqueada e sem fila. Homologar importação, compilação e transação da SGI antes de publicar.
+
+Usar [pendencias.md](pendencias.md) como checklist vigente. A cada atualização de escopo ou homologação, atualizar nesse arquivo os itens, o resumo, a data e o histórico. Preservar a numeração original e manter abertos os itens não mencionados. Registrar aqui as decisões técnicas.
+
+Status visual na SGI em evento-tabela-usu_t119oct-status.lsp. Preservar o evento de endereço e a situação normal do banco. Limpar CALC_STATUSINT (fil_statusInt) a cada DepoisSelecionar. Apenas na situação 4, exibir “Erro na integração” se existir ER em USU_T119INT para empresa, filial e orçamento. Homologado por Julio em 21/12/2026.
+
+Tratamento de ER definido por Julio em 21/12/2026. Preservar o original bloqueado e a fila com o erro. Para corrigir pedido vinculado, usar duplicarOrcamentoComPedido e liberar a cópia como alteração. Sem USU_NUMPED positivo essa ação não se aplica. O botão Cancelar Orçamento usa tela-acao-cancelarOrcamento.lsp em consulta, após confirmação na SGI, para situação 4 e última integração ER. Altera somente USU_SITORC para 6. Não cancela o pedido do item 6.5. Homologado por Julio em 21/12/2026.
+
 ## Bipe rápido — 21/12/2026, chamado 3532
 
 - Abrir com a grade vazia, sem gerar catálogo ou executar a ação G. Cada leitura acrescenta uma unidade ou a quantidade da embalagem, agrupando por produto na sessão. Consultar somente o produto lido e gravar a faixa correspondente em USU_T119CAR. Somente Finalizar transfere as leituras para USU_T119OCI.
@@ -9,7 +19,7 @@
 - Vincular USU_T119CAR a USU_T119OCT por empresa, filial e orçamento. Grade somente leitura com USU_PROSEL = 'T' e USU_HASH da sessão, sem filtrar por USU_FILTER. Mostrar produto, descrição, quantidade e preço.
 - Criar filCodBar alfa 20 em USU_T119OCT. Associar tela-acao-adicionarBipRapido.lsp somente ao sair do campo. O leitor deve avançar o foco após a leitura. A quantidade da faixa considera também o saldo aberto do produto no orçamento.
 - acFinalizar usa tela-acao-finalizarBipRapido.lsp e geraCarrinho F. Ao fechar, usar tela-acao-cancelarBipRapido.lsp antes de descarregar o mestre. Simular novamente após inclusão.
-- Fontes LSP pendentes de compilação e homologação na SGI.
+- Em 21/12/2026 Julio confirmou a abertura, a leitura, o agrupamento de repetidos, a quantidade por embalagem e a finalização. Pendente o cancelamento.
 
 ## Ordem de compra — 18/12/2026, chamado 3532
 

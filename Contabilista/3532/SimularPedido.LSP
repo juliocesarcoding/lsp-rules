@@ -584,7 +584,7 @@ Se (nQtd = 0)
 }
 
 AtualizaBarraProgresso("Simulacao do Orcamento", "Aguardando simulacao", "SIM", 2);
-wsSim.ModoExecucao = 2;
+wsSim.ModoExecucao = 1;
 wsSim.Executar();
 AtualizaBarraProgresso("Simulacao do Orcamento", "Conferindo o retorno", "SIM", 2);
 aErroExec = wsSim.erroExecucao;

@@ -1,5 +1,5 @@
 /*
-  Chamado: 3532 - 11/12/2026
+  Chamado: 3532 - 21/12/2026
   Contexto: USU_T119OCT da tela Diversos (nao a tela principal).
   Regra autonoma: declaracoes e funcoes locais abaixo.
   Nao depende da interface de parcelas.
@@ -12,14 +12,15 @@ Definir Funcao conferirOrcamentoDiv();
 Definir Funcao ratearDescontoOrc();
 Definir Funcao conferirSqlDiv();
 Definir Funcao falharDiv();
-Definir Alfa CCAB;
-Definir Alfa CITE;
+Definir Alfa C_USU_T119OCT;
+Definir Alfa C_USU_T119OCI;
 Definir Alfa aErroDiv;
 Definir Alfa aMsgDiv;
 Definir Numero nCodEmp;
 Definir Numero nCodFil;
 Definir Numero nNumOrc;
-Definir Numero nPodeDiv;
+Definir Alfa aSitDiv;
+Definir Alfa aBloDiv;
 Definir Numero nErroDiv;
 Definir Numero nVlrLiq;
 Definir Numero nDscAnt;
@@ -65,43 +66,55 @@ Funcao conferirOrcamentoDiv();
     WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
     AND USU_NUMORC = :nNumOrc", nErroDiv, aErroDiv);
   conferirSqlDiv();
-  SQL_Criar(CCAB);
-  SQL_UsarAbrangencia(CCAB, 0);
-  SQL_UsarSQLSenior2(CCAB, 0);
-  SQL_DefinirComando(CCAB, "SELECT COUNT(*) AS nPodeDiv \
-    FROM USU_T119OCT O WHERE O.USU_CODEMP = :nCodEmp \
-    AND O.USU_CODFIL = :nCodFil AND O.USU_NUMORC = :nNumOrc \
-    AND O.USU_SITORC = '1' AND COALESCE(O.USU_ORCBLO, 'N') <> 'S' \
-    AND COALESCE(O.USU_NUMPED, 0) = 0 AND NOT EXISTS \
-    (SELECT 1 FROM USU_T119INT I WHERE I.USU_CODEMP = O.USU_CODEMP \
-    AND I.USU_CODFIL = O.USU_CODFIL AND I.USU_NUMORC = O.USU_NUMORC)");
-  SQL_DefinirInteiro(CCAB, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CCAB, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CCAB, "nNumOrc", nNumOrc);
-  SQL_AbrirCursor(CCAB);
-  SQL_RetornarInteiro(CCAB, "nPodeDiv", nPodeDiv);
-  SQL_FecharCursor(CCAB);
-  SQL_Destruir(CCAB);
-  Se (nPodeDiv = 0)
-  {
-    aMsgDiv = "Orcamento indisponivel para edicao.";
-    falharDiv();
-  }
-  SQL_Criar(CCAB);
-  SQL_UsarAbrangencia(CCAB, 0);
-  SQL_UsarSQLSenior2(CCAB, 0);
-  SQL_DefinirComando(CCAB, "SELECT COALESCE(USU_VLRLIQ, 0) AS nVlrLiq, \
-    COALESCE(USU_VLRDPR, 0) AS nDscAnt \
+  SQL_Criar(C_USU_T119OCT);
+  SQL_UsarAbrangencia(C_USU_T119OCT, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
+  SQL_DefinirComando(C_USU_T119OCT, "SELECT USU_SITORC, \
+    COALESCE(USU_ORCBLO, 'N') AS USU_ORCBLO, \
+    COALESCE(USU_VLRLIQ, 0) AS nVlrLiq, COALESCE(USU_VLRDPR, 0) AS nDscAnt, \
+    CASE WHEN EXISTS (SELECT 1 FROM USU_T119INT \
+      WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+      AND USU_NUMORC = :nNumOrc) THEN 1 ELSE 0 END AS nTemFila \
     FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp \
     AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc");
-  SQL_DefinirInteiro(CCAB, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CCAB, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CCAB, "nNumOrc", nNumOrc);
-  SQL_AbrirCursor(CCAB);
-  SQL_RetornarFlutuante(CCAB, "nVlrLiq", nVlrLiq);
-  SQL_RetornarFlutuante(CCAB, "nDscAnt", nDscAnt);
-  SQL_FecharCursor(CCAB);
-  SQL_Destruir(CCAB);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_USU_T119OCT);
+  Se (SQL_EOF(C_USU_T119OCT) = 1)
+  {
+    SQL_FecharCursor(C_USU_T119OCT);
+    SQL_Destruir(C_USU_T119OCT);
+    aMsgDiv = "Desconto: orcamento nao encontrado na empresa e filial.";
+    falharDiv();
+  }
+  SQL_RetornarAlfa(C_USU_T119OCT, "USU_SITORC", aSitDiv);
+  SQL_RetornarAlfa(C_USU_T119OCT, "USU_ORCBLO", aBloDiv);
+  SQL_RetornarInteiro(C_USU_T119OCT, "nTemFila", nTemFila);
+  SQL_RetornarFlutuante(C_USU_T119OCT, "nVlrLiq", nVlrLiq);
+  SQL_RetornarFlutuante(C_USU_T119OCT, "nDscAnt", nDscAnt);
+  SQL_FecharCursor(C_USU_T119OCT);
+  SQL_Destruir(C_USU_T119OCT);
+  Se (aSitDiv <> "1")
+  {
+    aMsgDiv = "Desconto: orcamento fora de edicao. Situacao: " + aSitDiv;
+    falharDiv();
+  }
+  Se (aBloDiv = "S")
+  {
+    aMsgDiv = "Desconto: orcamento bloqueado (USU_ORCBLO = S).";
+    falharDiv();
+  }
+  Se (nTemFila = 1)
+  {
+    aMsgDiv = "Desconto: este orcamento ja possui registro na fila.";
+    falharDiv();
+  }
+  Se (nVlrLiq <= 0)
+  {
+    aMsgDiv = "Simule este orcamento antes de alterar o desconto.";
+    falharDiv();
+  }
 }
 
 Funcao ratearDescontoOrc();
@@ -120,46 +133,48 @@ Funcao ratearDescontoOrc();
   nBaseDsc = nVlrLiq + nDscAnt;
   nTotalDsc = USU_T119OCT_USU_VLRDPR;
   ArredondarValor(nTotalDsc, 2);
-  Se ((nBaseDsc <= 0) ou (nTotalDsc < 0) ou (nTotalDsc > nBaseDsc))
+  Se ((nBaseDsc <= 0) ou (nTotalDsc < 0) ou
+      (nTotalDsc > nBaseDsc))
   {
     aMsgDiv = "Confira o desconto e simule o orcamento antes do rateio.";
     falharDiv();
   }
-  SQL_Criar(CITE);
-  SQL_UsarAbrangencia(CITE, 0);
-  SQL_UsarSQLSenior2(CITE, 0);
-  SQL_DefinirComando(CITE, "SELECT COUNT(*) AS nQtdIte FROM USU_T119OCI \
+  SQL_Criar(C_USU_T119OCI);
+  SQL_UsarAbrangencia(C_USU_T119OCI, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCI, 0);
+  SQL_DefinirComando(C_USU_T119OCI, "SELECT COUNT(*) AS nQtdIte \
+    FROM USU_T119OCI \
     WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
     AND USU_NUMORC = :nNumOrc");
-  SQL_DefinirInteiro(CITE, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CITE, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CITE, "nNumOrc", nNumOrc);
-  SQL_AbrirCursor(CITE);
-  SQL_RetornarInteiro(CITE, "nQtdIte", nQtdIte);
-  SQL_FecharCursor(CITE);
-  SQL_Destruir(CITE);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_USU_T119OCI);
+  SQL_RetornarInteiro(C_USU_T119OCI, "nQtdIte", nQtdIte);
+  SQL_FecharCursor(C_USU_T119OCI);
+  SQL_Destruir(C_USU_T119OCI);
   Se (nQtdIte = 0)
   {
     aMsgDiv = "Inclua itens antes de ratear desconto.";
     falharDiv();
   }
-  SQL_Criar(CITE);
-  SQL_UsarAbrangencia(CITE, 0);
-  SQL_UsarSQLSenior2(CITE, 0);
-  SQL_DefinirComando(CITE, "SELECT USU_SEQIPD AS nSeqIte, \
+  SQL_Criar(C_USU_T119OCI);
+  SQL_UsarAbrangencia(C_USU_T119OCI, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCI, 0);
+  SQL_DefinirComando(C_USU_T119OCI, "SELECT USU_SEQIPD AS nSeqIte, \
     USU_VLRLIQ + COALESCE(USU_VLRDSC, 0) AS nVlrIte \
     FROM USU_T119OCI WHERE USU_CODEMP = :nCodEmp \
     AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
     ORDER BY USU_VLRLIQ, USU_SEQIPD");
-  SQL_DefinirInteiro(CITE, "nCodEmp", nCodEmp);
-  SQL_DefinirInteiro(CITE, "nCodFil", nCodFil);
-  SQL_DefinirInteiro(CITE, "nNumOrc", nNumOrc);
-  SQL_AbrirCursor(CITE);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCI, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_USU_T119OCI);
   nSomaDsc = 0;
-  Enquanto (SQL_EOF(CITE) = 0)
+  Enquanto (SQL_EOF(C_USU_T119OCI) = 0)
   {
-    SQL_RetornarInteiro(CITE, "nSeqIte", nSeqIte);
-    SQL_RetornarFlutuante(CITE, "nVlrIte", nVlrIte);
+    SQL_RetornarInteiro(C_USU_T119OCI, "nSeqIte", nSeqIte);
+    SQL_RetornarFlutuante(C_USU_T119OCI, "nVlrIte", nVlrIte);
     nRatDsc = nTotalDsc * nVlrIte / nBaseDsc;
     ArredondarValor(nRatDsc, 2);
     nSomaDsc = nSomaDsc + nRatDsc;
@@ -170,14 +185,14 @@ Funcao ratearDescontoOrc();
       AND USU_SEQIPD = :nSeqIte", nErroDiv, aErroDiv);
     Se (nErroDiv <> 0)
     {
-      SQL_FecharCursor(CITE);
-      SQL_Destruir(CITE);
+      SQL_FecharCursor(C_USU_T119OCI);
+      SQL_Destruir(C_USU_T119OCI);
       conferirSqlDiv();
     }
-    SQL_Proximo(CITE);
+    SQL_Proximo(C_USU_T119OCI);
   }
-  SQL_FecharCursor(CITE);
-  SQL_Destruir(CITE);
+  SQL_FecharCursor(C_USU_T119OCI);
+  SQL_Destruir(C_USU_T119OCI);
   nRatDsc = nRatDsc + nTotalDsc - nSomaDsc;
   ArredondarValor(nRatDsc, 2);
   Se (nRatDsc < 0)
