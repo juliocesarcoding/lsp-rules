@@ -1,5 +1,16 @@
 # Repository Guidelines
 
+## Bipe rápido — 21/12/2026, chamado 3532
+
+- Abrir com a grade vazia, sem gerar catálogo ou executar a ação G. Cada leitura acrescenta uma unidade ou a quantidade da embalagem, agrupando por produto na sessão. Consultar somente o produto lido e gravar a faixa correspondente em USU_T119CAR. Somente Finalizar transfere as leituras para USU_T119OCI.
+
+- ORCAMENTO_PEDIDO_RAPIDA abre ORCAMENTO_PEDIDO_BIP por tela-acao-abrirBipRapido.lsp. Capturar a chave antes de salvar. Usar a interface legada adaptada recebida em 21/12, com USU_T119OCT como mestre. Conferir se os valores logados de empresa e filial coincidem com a chave recebida.
+- Substituir o evento inicial inteiro por tela-acao-inicializarBipRapido.lsp, que inclui nCodEmpLogado e nCodFilLogado. Compartilhar aHashSession alfa 32 entre ações. Ler a chave diretamente do mestre, mantido fixo. Não usar salvaParamCarrinho.
+- Vincular USU_T119CAR a USU_T119OCT por empresa, filial e orçamento. Grade somente leitura com USU_PROSEL = 'T' e USU_HASH da sessão, sem filtrar por USU_FILTER. Mostrar produto, descrição, quantidade e preço.
+- Criar filCodBar alfa 20 em USU_T119OCT. Associar tela-acao-adicionarBipRapido.lsp somente ao sair do campo. O leitor deve avançar o foco após a leitura. A quantidade da faixa considera também o saldo aberto do produto no orçamento.
+- acFinalizar usa tela-acao-finalizarBipRapido.lsp e geraCarrinho F. Ao fechar, usar tela-acao-cancelarBipRapido.lsp antes de descarregar o mestre. Simular novamente após inclusão.
+- Fontes LSP pendentes de compilação e homologação na SGI.
+
 ## Ordem de compra — 18/12/2026, chamado 3532
 
 USU_PEDCLI é opcional. Com o cabeçalho vazio ou igual a zero, replicarPedCli não altera os itens e não exibe erro.
