@@ -404,7 +404,7 @@ curCab.SQL "SELECT USU_CODEMP, USU_CODFIL, USU_CODCLI, USU_TIPPED, USU_TNSPRO, U
                 USU_CODCPG, USU_CODFPG, USU_DATEMI, USU_HOREMI, USU_DATPRV, USU_SEQENT, \
                 USU_CODTRA, USU_CIFFOB, USU_SOMFRE, USU_VLRFRE, USU_VLRFRD, USU_VLRSEG, \
                 USU_VLREMB, USU_VLRENC, USU_VLROUT, USU_VLRDAR, USU_VLROUD, USU_PERDS1, \
-                USU_PERDS2, USU_PERDS3, USU_PERDS4, USU_PERDS5, USU_ORCCLI, USU_OBSORC, \
+                USU_PERDS2, USU_PERDS3, USU_PERDS4, USU_PERDS5, USU_PEDCLI, USU_OBSORC, \
                 USU_PGTANT, USU_ACEPAR, USU_CATCLI, USU_TEMPAR, USU_CODMOE, USU_TIPFAT, \
                 USU_RESEST, USU_NUMPED, USU_ORCBLO, USU_SITORC \
               FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp \
@@ -413,7 +413,7 @@ curCab.SQL "SELECT USU_CODEMP, USU_CODFIL, USU_CODCLI, USU_TIPPED, USU_TNSPRO, U
                 WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
                 AND USU_NUMORC = :nNumOrc)";
 curIte.SQL "SELECT USU_SEQIPD, USU_CODPRO, USU_CODDER, USU_TNSPRO, USU_CODDEP, USU_CODTPR, \
-                USU_QTDORC, USU_PREUNI, USU_ORCCLI, USU_SEQPCL, USU_CPLIPC, USU_DATENT, \
+                USU_QTDORC, USU_PREUNI, USU_PEDCLI, USU_SEQPCL, USU_CPLIPC, USU_DATENT, \
                 USU_PERDSC, COALESCE(USU_VLRDSC, 0) AS USU_VLRDSC, \
                 USU_PEROFE, USU_PERACR, \
                 USU_CODSTR, USU_UNIMED \
@@ -459,7 +459,7 @@ nCabPerDs2 = curCab.USU_PERDS2;
 nCabPerDs3 = curCab.USU_PERDS3;
 nCabPerDs4 = curCab.USU_PERDS4;
 nCabPerDs5 = curCab.USU_PERDS5;
-aCabPedCli = curCab.USU_ORCCLI;
+aCabPedCli = curCab.USU_PEDCLI;
 aCabObsPed = curCab.USU_OBSORC;
 aCabPgtAnt = curCab.USU_PGTANT;
 aCabAcePar = curCab.USU_ACEPAR;
@@ -800,7 +800,7 @@ Se (nErro = 0)
       nErro = 1;
     Se (curCab.USU_PERDS5 <> nCabPerDs5)
       nErro = 1;
-    Se (curCab.USU_ORCCLI <> aCabPedCli)
+    Se (curCab.USU_PEDCLI <> aCabPedCli)
       nErro = 1;
     Se (curCab.USU_OBSORC <> aCabObsPed)
       nErro = 1;
@@ -851,7 +851,7 @@ Se (nErro = 0)
       Se ((nItemPreUni <> itensOriginais[nPosItemSim].nItemPreUni) e (aCampoItemAlterado = ""))
         aCampoItemAlterado = "USU_PREUNI";
       Se ((aItemPedCli <> itensOriginais[nPosItemSim].aItemPedCli) e (aCampoItemAlterado = ""))
-        aCampoItemAlterado = "USU_ORCCLI";
+        aCampoItemAlterado = "USU_PEDCLI";
       Se ((aItemSeqPcl <> itensOriginais[nPosItemSim].aItemSeqPcl) e (aCampoItemAlterado = ""))
         aCampoItemAlterado = "USU_SEQPCL";
       Se ((aItemCplIpd <> itensOriginais[nPosItemSim].aItemCplIpd) e (aCampoItemAlterado = ""))
@@ -1449,7 +1449,7 @@ Funcao lerItemSim();
   aItemCodTpr = curIte.USU_CODTPR;
   nItemQtdPed = curIte.USU_QTDORC;
   nItemPreUni = curIte.USU_PREUNI;
-  aItemPedCli = curIte.USU_ORCCLI;
+  aItemPedCli = curIte.USU_PEDCLI;
   aItemSeqPcl = curIte.USU_SEQPCL;
   aItemCplIpd = curIte.USU_CPLIPC;
   dItemDatEnt = curIte.USU_DATENT;

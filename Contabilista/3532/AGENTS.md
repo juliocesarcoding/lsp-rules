@@ -1,5 +1,37 @@
 # Repository Guidelines
 
+## Ordem de compra — 18/12/2026, chamado 3532
+
+USU_PEDCLI é opcional. Com o cabeçalho vazio ou igual a zero, replicarPedCli não altera os itens e não exibe erro.
+
+Julio confirmou USU_PEDCLI no cabeçalho e nos itens do orçamento. A ação SGI replicarPedCli substitui a ordem de todos os itens sem verificar duplicidade e preserva USU_SEQPCL. Inclusão manual, carrinho, simulação e gerador V3 usam USU_PEDCLI para pedCli. O gerador anterior permanece intacto.
+
+## Margem percentual dos itens resolvida — 18/12/2026, chamado 3532
+
+Julio adicionou a margem percentual à grade de itens do orçamento e confirmou a resolução dessa pendência. A atualização em tempo real da margem total do orçamento continua a confirmar separadamente.
+
+## Aprovação por área resolvida — 18/12/2026, chamado 3532
+
+Julio confirmou o encerramento da pendência de aprovação nesta etapa. A ação SGI AbriAprovacaoArea abre a F120LIM sem parâmetros para pesquisa manual do pedido e aprovação por área no ERP. Nos testes de Julio na SGI e no webservice, a tela abriu sem preencher os filtros. O botão não altera a fila nem executa aprovações automaticamente.
+
+## Gerador de pedidos 3 — 18/12/2026, chamado 3532
+
+Julio confirmou que testou o webservice gerarPedidosOrcamento3 com sucesso. Não detalhou os cenários executados. A reabilitação com opeExe = "A" e sitPed = 9 já foi homologada e substitui a orientação antiga de usar R.
+
+- Preservar orçamento, fila e pedido nessa ordem. A versão 3 usa GravarPedidos_18 e valida USU_TFPGCPGTRA antes da reabilitação ou do envio. A ação tela-acao-liberarOrcamento3.lsp grava VENDA_RAPIDA apenas com isVendaRapida = 1. A venda normal usa SGI e mantém a confirmação manual do cliente.
+- PR confirma o fechamento. Conferir USU_OBSPRC e USU_REQREC separadamente para VEN, FIN, CPR e reserva. Não reenfileirar um pedido fechado para corrigir uma falha comercial. As versões 2 e 3 consomem a mesma fila e não devem executar simultaneamente.
+- A confirmar em homologação, se ainda não cobertos pelo teste informado, os dois tipos de venda, liberações por transação, reserva, recusas e falhas posteriores ao fechamento. A cópia local de view_vdetped.sql termina com WHERE 1 = 0. Conferir a visão instalada se faltar retorno comercial.
+
+## Testes confirmados por Julio em 18/12/2026, chamado 3532
+
+Julio confirmou a execução dos testes das cinco funcionalidades abaixo. Esta atualização substitui as indicações anteriores de teste pendente para esses itens.
+
+- Carrinho de produtos.
+- Exclusão de itens do orçamento.
+- Bloqueio de edição conforme a situação do orçamento.
+- Invalidação da simulação após alterações.
+- Cotação de frete.
+
 ## Gerador de pedidos — 17/12/2026, chamado 3532
 
 - Diretriz vigente de Julio para a fila. Processar NP, inclusive ao retornar de ER com histórico preenchido. Ignorar ER e PR. USU_USUPRC, USU_DATPRC, USU_HORPRC, USU_REQENV, USU_REQREC e USU_OBSPRC não determinam elegibilidade. O estado 4/S do orçamento é validado, com erro explícito se incompatível. O vínculo do cabeçalho determina inclusão (zero) ou alteração (positivo). Uma referência positiva conflitante na fila exige conferência. Não converter alteração em criação. A duplicação para revisão substituiu o requisito de equiparação.
@@ -326,7 +358,7 @@ A chave comum é `USU_CODEMP + USU_CODFIL + USU_NUMORC`. Usá-la inteira nos fil
 
 E120PED corresponde a USU_T119OCT. E120IPD e o apoio USU_TE120IPD cedem a edição à USU_T119OCI. E120PPD é referência para parcelas e E120OBS para observações. Os nomes USU_T140ORC e USU_T140IRC são históricos. A sequência correta é USU_SEQIPD, inclusive na exclusão. USU_SEQIPC e USU_SEQOCI apareceram em versões antigas.
 
-Usar USU_QTDORC para quantidade orçada, USU_QTDABE para saldo, USU_QTDCAN para cancelamento e USU_QTDVEN conforme a semântica do orçamento. Mapear pedCli para USU_ORCCLI, seqPcl para USU_SEQPCL (alfa), obsPed para USU_OBSORC e cplIpd para USU_CPLIPC. Há colunas de nomes semelhantes na réplica. Conferir a descrição antes de mapear.
+Usar USU_QTDORC para quantidade orçada, USU_QTDABE para saldo, USU_QTDCAN para cancelamento e USU_QTDVEN conforme a semântica do orçamento. Mapear pedCli para USU_PEDCLI, seqPcl para USU_SEQPCL (alfa), obsPed para USU_OBSORC e cplIpd para USU_CPLIPC.
 
 Campos de negócio devem possuir destino físico. Campos transitórios de digitação, LKP de outra tabela e cálculos de exibição podem ficar na interface. Para cada nova tabela ou campo, conferir primeiro o CBDS e a chave. Não criar cópias de cadastros apenas para exibir dados.
 
@@ -348,7 +380,7 @@ Campos de negócio devem possuir destino físico. Campos transitórios de digita
 - Na saída de filCodPro sugerir quantidade 1 quando vazia, descrição, tabela e preço. Usar filQtdPed, filCodTpr, filPreUni e filUltPre. A quantidade digitada deve continuar visível ao pressionar Tab. Se reaparece com Shift+Tab, revisar máscara, exibição e eventos. A tela original recalcula a faixa ao incluir o item. Evitar recálculo obrigatório na saída da quantidade.
 - Preço considera quantidade digitada e linhas já gravadas do produto conforme o fluxo. Consultar USU_VCONCLI, USU_TNEGTPR e USU_V081ITP. Priorizar contrato ativo aplicável e a menor QTDMAX que atenda a quantidade. Padrão G ou R segundo CODRAM, sufixo SC na filial 4 e PR nas demais. Tipo SC usa TRV. Preservar o último preço e o histórico comercial do cliente.
 - Incluir localmente após validar orçamento, cliente, produto, tabela, preço e quantidade positivos. E075PRO por empresa e produto fornece UNIMED → USU_UNIMED e DESPRO → USU_CPLIPC. Ambos obrigatórios. Não presumir preenchimento retroativo. Preservar derivação em branco no fluxo atual.
-- Na venda normal criar nova sequência por orçamento. Gravar quantidade inicial e aberta, preço unitário, último preço, tabela, depósito, transação e ordem de compra. Se USU_ORCCLI estiver preenchido e diferente de zero, converter a sequência para USU_SEQPCL. Ao replicar ordem de compra, atualizar os itens locais e verificar duplicidade. Atualizar grid e voltar a filCodPro.
+- Na venda normal criar nova sequência por orçamento. Gravar quantidade inicial e aberta, preço unitário, último preço, tabela, depósito, transação e ordem de compra. Se USU_PEDCLI estiver preenchido e diferente de zero, converter a sequência para USU_SEQPCL. Ao replicar ordem de compra, atualizar os itens locais sem verificar duplicidade. Atualizar grid e voltar a filCodPro.
 - Na venda rápida original, produto repetido com derivação em branco soma quantidade à primeira sequência e reavalia preço escalonado. Conferir essa paridade na nova ação. A implementação local atual insere linha nova. Carrinho e bipagem devem reaproveitar a mesma lógica comercial.
 - A função local sugerirTransacaoItem usa E085CLI, E085HCL, E075PRO, E019SUB e E001TNS. Considerar UF, ramo, consumidor final, contribuinte, ZFM, SUFRAMA, ICMS ST, transação do cabeçalho e USU_ORCORI/USU_FILORI. Preservar exceções de 90117, 901AC, 9012T, 9012A e SC com USU_DSPSAC. Revisar constantes de empresa antes de generalizar.
 - Referências locais de transação: N parte de 90100 ou 90115 com exceções fiscais. T usa 9010T, A/AT 9011A, O 9011C, AF 90122, CP 90125, D 9010D, E 9011E, F 9010F, I 90120, ZF 90115 e TA 9011T. Conferir a ordem dos tratamentos no arquivo.
@@ -698,3 +730,4 @@ essa fonte enquanto o fluxo da chave não for revisto.
 - Gravação única por ExecSQLEx, commit no sucesso e rollback no erro. Removido InserirValoresSGI após o INSERT para não solicitar outra gravação pela SGI. Após sucesso, aplicar número e AtualizarTabela, montar endereço e dar foco em TIPFAT.
 - A atribuição do número na interface foi preservada do fluxo anterior do botão; sua execução fora do contexto de inclusão dos eventos precisa ser homologada no Senior. Esta adaptação não demonstra que uma chave bloqueada possa ser alterada. Não executar em evento de inclusão/alteração.
 - Fontes das tentativas por eventos preservadas apenas como histórico. Sem novos testes e sem execução no ERP; revisão local de código e formatação.
+- ultimas alterações relatam que utilizar o parametro opeExe como A e mudar a situação do pedido, faz o pedido reabilitar. Testado e homologado.

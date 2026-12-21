@@ -19,7 +19,7 @@ Definir Alfa aCodDep;
 Definir Alfa aDepEst;
 Definir Alfa aUniMed;
 Definir Alfa aCplIpc;
-Definir Alfa aOrcCli;
+Definir Alfa aPedCab;
 Definir Alfa aPedCli;
 Definir Alfa aSeqPcl;
 Definir Alfa aTnsPro;
@@ -177,7 +177,7 @@ Funcao lerOrcamento();
   SQL_UsarAbrangencia(C_USU_T119OCT, 0);
   SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
   SQL_DefinirComando(C_USU_T119OCT, "SELECT USU_CODCLI, USU_TIPFAT, \
-    USU_CLICON, USU_ORCCLI, USU_TNSPRO, USU_ORCORI, USU_FILORI \
+    USU_CLICON, USU_PEDCLI, USU_TNSPRO, USU_ORCORI, USU_FILORI \
     FROM USU_T119OCT \
     WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
     AND USU_NUMORC = :nNumOrc AND USU_SITORC = '1' \
@@ -194,11 +194,11 @@ Funcao lerOrcamento();
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_CODCLI", nCodCli);
     SQL_RetornarAlfa(C_USU_T119OCT, "USU_TIPFAT", aTipFat);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_CLICON", nCliCon);
-    SQL_RetornarAlfa(C_USU_T119OCT, "USU_ORCCLI", aOrcCli);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_PEDCLI", aPedCab);
     SQL_RetornarAlfa(C_USU_T119OCT, "USU_TNSPRO", aTnsPro);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_ORCORI", nOrcOri);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_FILORI", nFilOri);
-    LimpaEspacos(aOrcCli);
+    LimpaEspacos(aPedCab);
   }
   SQL_FecharCursor(C_USU_T119OCT);
   SQL_Destruir(C_USU_T119OCT);
@@ -416,7 +416,7 @@ Funcao incluirItem();
   LimpaEspacos(aPedCli);
   Se ((aPedCli = "") ou (aPedCli = "0"))
   {
-    aPedCli = aOrcCli;
+    aPedCli = aPedCab;
   }
   aSeqPcl = " ";
   Se ((aPedCli <> "") e (aPedCli <> "0"))
@@ -434,7 +434,7 @@ Funcao incluirItem();
   ExecSQLEx("INSERT INTO USU_T119OCI \
     (USU_CODEMP, USU_CODFIL, USU_NUMORC, USU_SEQIPD, USU_CODPRO, \
      USU_CODDER, USU_CODDEP, USU_TNSPRO, USU_CODTPR, USU_QTDORC, \
-     USU_QTDABE, USU_PREUNI, USU_ULTPRE, USU_ORCCLI, USU_SEQPCL, \
+     USU_QTDABE, USU_PREUNI, USU_ULTPRE, USU_PEDCLI, USU_SEQPCL, \
      USU_UNIMED, USU_CPLIPC) \
     VALUES (:nCodEmp, :nCodFil, :nNumOrc, :nSeqItem, :aCodPro, ' ', \
       :aCodDep, :aRetTns, :aCodTpr, :nQtdOrc, :nQtdOrc, :nPreUni, \

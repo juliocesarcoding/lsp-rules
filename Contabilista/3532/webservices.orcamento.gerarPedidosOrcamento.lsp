@@ -13,8 +13,7 @@
   Executar sem sobreposicao. A lista protege apenas o lote desta execucao.
   Conferir pedidos sem vinculo apos interrupcao antes de retomar a fila.
   Grava vinculo antes de tentar fechar. Nao aprova areas.               
-  R reabre pedidos 1/2 antes de A. Confirmar SITPED 9 antes de alterar.
-  Compilar e homologar contrato GravarPedidos_13 antes de agendar.
+
 */
 Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_18 wsPed;
 Definir interno.com.senior.g5.co.mcm.ven.pedidos.GravarPedidos_18 wsFec;
