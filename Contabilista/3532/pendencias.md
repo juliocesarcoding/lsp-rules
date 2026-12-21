@@ -16,6 +16,10 @@
 
 ## Pendências
 
+### 2. Orçamento
+
+- [ ] **2.1** Erro ao validar chaves. Verificar se a empresa está preenchendo corretamente
+
 ### 3. Orçamento rápido
 
 - [ ] **3.5** Homologar cancelamento da bipagem.
@@ -43,7 +47,7 @@
 ### 9. Entrega
 
 - [ ] **9.1** Homologar fluxos normal e rápido de forma integrada.
-- [ ] **9.2** Homologar cenários de erro.
+- [ ] **9.2** Homologar cenários de erro. [Roteiro passo a passo com 120 cenários](roteiro-erros.md).
 - [ ] **9.3** Finalizar documentação.
 - [ ] **9.4** Validar com usuários.
 - [ ] **9.5** Implantar em produção.
