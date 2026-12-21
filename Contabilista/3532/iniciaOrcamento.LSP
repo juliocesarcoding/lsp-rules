@@ -38,6 +38,12 @@ Se (nNumOrcTela = 0)
   nCodFil = USU_T119OCT_USU_CODFIL;
   nCodCli = USU_T119OCT_USU_CODCLI;
 
+  Se ((isVendaRapida = 1) e
+      ((nCodEmp <> CodEmp) ou (nCodFil <> CodFil)))
+  {
+    Mensagem(Erro, "Confira a empresa e a filial na abertura da venda rápida.");
+  }
+
   Se ((nCodEmp <= 0) ou (nCodFil <= 0))
     Mensagem(Erro, "Informe a empresa e a filial.");
   Se (nCodCli <= 0)
@@ -169,8 +175,15 @@ Se (nNumOrcTela = 0)
     /* O INSERT ja foi confirmado; apenas recarregar o cabecalho. */
     AtualizarTabela("USU_T119OCT");
     montarEnderecoOrc();
-    AtribuirFocoComponenteSGI("USU_T119OCT.USU_TIPFAT");
-
+    Se (isVendaRapida = 1)
+    {
+      USU_T119OCT_filQtdPed = 1;
+      AtribuirFocoComponenteSGI("USU_T119OCT.USU_CODCPG");
+    }
+    Senao
+    {
+      AtribuirFocoComponenteSGI("USU_T119OCT.USU_TIPFAT");
+    }
   }
 
 }

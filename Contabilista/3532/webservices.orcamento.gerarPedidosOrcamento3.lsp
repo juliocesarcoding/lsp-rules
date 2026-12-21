@@ -1,5 +1,5 @@
 /*
-  Chamado: 3532 - 18/12/2026
+  Chamado: 3532 - 21/12/2026
   Contexto: webservice, porta com.senior.cwb.orcamento.gerarPedidosOrcamento3.
   Sem parametros de entrada. Fila: NP pendente, PR processado, ER erro.
   Um lote por empresa/filial, sem alterar o contexto de execucao.
@@ -250,6 +250,7 @@ Funcao buscarOrcamentos();
   SQL_UsarAbrangencia(C_USU_T119INT, 0);
   SQL_UsarSQLSenior2(C_USU_T119INT, 0);
   SQL_DefinirComando(C_USU_T119INT, "SELECT FIL.USU_NUMORC, FIL.USU_SEQINT, \
+    COALESCE(FIL.USU_ORIINT, ' ') AS USU_ORIINT, \
     COALESCE(OCT.USU_NUMPED, 0) AS nNumPed \
     FROM USU_T119INT FIL LEFT JOIN USU_T119OCT OCT \
     ON OCT.USU_CODEMP = FIL.USU_CODEMP AND OCT.USU_CODFIL = FIL.USU_CODFIL \
@@ -264,6 +265,8 @@ Funcao buscarOrcamentos();
     nNumPed = 0;
     SQL_RetornarInteiro(C_USU_T119INT, "USU_NUMORC", nNumOrc);
     SQL_RetornarInteiro(C_USU_T119INT, "USU_SEQINT", nSeqInt);
+    SQL_RetornarAlfa(C_USU_T119INT, "USU_ORIINT", aOrigem);
+    LimpaEspacos(aOrigem);
     SQL_RetornarInteiro(C_USU_T119INT, "nNumPed", nNumPed);
     conferirLote();
     Se (nRepetido = 0)
@@ -630,10 +633,15 @@ Funcao montarCabecalho();
   {
     LimpaEspacos(aObsOrc);
     Se ((nCodCli <= 0) ou (nCodRep <= 0) ou (nCodTra <= 0) ou
-        (nVlrLiq <= 0) ou (aObsOrc = ""))
+        (nVlrLiq <= 0))
     {
       nValido = 0;
-      aMsg = "Confira cliente, representante, transporte, total e observacao.";
+      aMsg = "Confira cliente, representante, transporte e total simulado.";
+    }
+    Senao Se ((aOrigem <> "VENDA_RAPIDA") e (aObsOrc = ""))
+    {
+      nValido = 0;
+      aMsg = "Preencha a observacao do orcamento.";
     }
     wsPed.pedido.codCli = nCodCli;
     IntParaAlfa(nCodRep, aCodRep);

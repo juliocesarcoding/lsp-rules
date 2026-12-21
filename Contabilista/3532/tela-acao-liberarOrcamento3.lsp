@@ -1,6 +1,6 @@
 /*
   Chamado: 3532
-  Alteracao: 18/12/2026
+  Alteracao: 21/12/2026
   Contexto: acao SGI LiberarOrcamento, inclusao ou alteracao pela copia.
   Vincular ao cabecalho USU_T119OCT, fora de inclusao/alteracao pendente.
   Salvar e simular antes de executar. Esta acao libera dados persistidos;
@@ -200,7 +200,7 @@ Funcao validarCabecalho();
     aMsg = "Informe a transportadora antes de liberar o orcamento.";
     interromper();
   }
-  Se (aObsOrc = "")
+  Se ((isVendaRapida <> 1) e (aObsOrc = ""))
   {
     aMsg = "Preencha a observacao do orcamento antes de liberar.";
     interromper();
@@ -277,22 +277,22 @@ Funcao validarCliente();
   LimpaEspacos(aEmaNfe);
   LimpaEspacos(aUsuNfe);
   LimpaEspacos(aUsuCon);
-  Se (aIntNet = "")
+  Se ((isVendaRapida <> 1) e (aIntNet = ""))
   {
     aMsg = "Preencha E085CLI.INTNET no cadastro do cliente.";
     interromper();
   }
-  Se (aEmaNfe = "")
+  Se ((isVendaRapida <> 1) e (aEmaNfe = ""))
   {
     aMsg = "Preencha E085CLI.EMANFE no cadastro do cliente.";
     interromper();
   }
-  Se (aUsuNfe = "")
+  Se ((isVendaRapida <> 1) e (aUsuNfe = ""))
   {
     aMsg = "Preencha E085CLI.USU_EMANFE no cadastro do cliente.";
     interromper();
   }
-  Se (aUsuCon = "")
+  Se ((isVendaRapida <> 1) e (aUsuCon = ""))
   {
     aMsg = "Preencha E085CLI.USU_EMACON no cadastro do cliente.";
     interromper();
@@ -305,6 +305,7 @@ Funcao validarItens();
   SQL_UsarAbrangencia(CITE, 0);
   SQL_UsarSQLSenior2(CITE, 0);
   SQL_DefinirComando(CITE, "SELECT COUNT(*) AS nQtdIte, \
+    COUNT(CASE WHEN COALESCE(USU_VLRBRU, 0) <= 0 THEN 1 END) AS nSemSim, \
     COALESCE(SUM(CASE WHEN COALESCE(USU_QTDORC, 0) <= 0 \
     OR COALESCE(USU_PREUNI, 0) <= 0 OR TRIM(USU_CODPRO) IS NULL \
     OR TRIM(USU_CODTPR) IS NULL OR TRIM(USU_CODDEP) IS NULL \
@@ -319,6 +320,7 @@ Funcao validarItens();
   SQL_DefinirInteiro(CITE, "nNumOrc", nNumOrc);
   SQL_AbrirCursor(CITE);
   SQL_RetornarInteiro(CITE, "nQtdIte", nQtdIte);
+  SQL_RetornarInteiro(CITE, "nSemSim", nSemSim);
   SQL_RetornarInteiro(CITE, "nInvalidos", nInvalidos);
   SQL_RetornarInteiro(CITE, "nMovidos", nMovidos);
   SQL_FecharCursor(CITE);
@@ -337,6 +339,11 @@ Funcao validarItens();
   {
     aMsg = "Confira quantidade, preco, produto, tabela, deposito, " +
            "transacao, unidade e descricao de todos os itens.";
+    interromper();
+  }
+  Se (nSemSim > 0)
+  {
+    aMsg = "Ha itens sem valor bruto. Simule o orcamento antes de liberar.";
     interromper();
   }
   Se (nMovidos > 0)
