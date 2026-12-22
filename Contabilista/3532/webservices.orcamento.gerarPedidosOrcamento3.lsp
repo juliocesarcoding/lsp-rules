@@ -81,6 +81,7 @@ Definir Funcao conferirSql();
 Definir Alfa C_USU_T119INT_GRP;
 Definir Alfa C_USU_T119INT;
 Definir Alfa C_USU_T119OCT;
+Definir Numero nSemNegociacao;
 Definir Alfa C_USU_T119OCI;
 Definir Alfa C_USU_T119PAR;
 Definir Alfa C_E120PED;
@@ -563,6 +564,10 @@ Funcao montarCabecalho();
     USU_PERDS3, USU_PERDS4, USU_PERDS5, USU_PEDCLI, USU_OBSORC, USU_TEMPAR, \
     USU_PGTANT, USU_ACEPAR, USU_CATCLI, USU_CODMOE, USU_TIPFAT, USU_RESEST, \
     USU_CLICON, USU_NROPRO, USU_IDMAGENTO, USU_VLRLIQ, USU_MARABS \
+    , CASE WHEN USU_T119OCT.USU_CLICON > 0 AND NOT EXISTS ( \
+      SELECT 1 FROM USU_TNEGCOM NEG WHERE NEG.USU_CODEMP = USU_T119OCT.USU_CODEMP \
+      AND NEG.USU_CODCLI = USU_T119OCT.USU_CLICON AND NEG.USU_SITREG = 'A') \
+      THEN 1 ELSE 0 END AS nSemNegociacao \
     FROM USU_T119OCT WHERE USU_CODEMP = :nCodEmp \
     AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc");
   SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
@@ -616,6 +621,7 @@ Funcao montarCabecalho();
     SQL_RetornarAlfa(C_USU_T119OCT, "USU_TIPFAT", aTipFat);
     SQL_RetornarAlfa(C_USU_T119OCT, "USU_RESEST", aResEst);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_CLICON", nCliCon);
+    SQL_RetornarInteiro(C_USU_T119OCT, "nSemNegociacao", nSemNegociacao);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_NROPRO", nNroPro);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_IDMAGENTO", nIdMag);
     SQL_RetornarFlutuante(C_USU_T119OCT, "USU_VLRLIQ", nVlrLiq);
@@ -632,7 +638,12 @@ Funcao montarCabecalho();
   Se (nValido = 1)
   {
     LimpaEspacos(aObsOrc);
-    Se ((nCodCli <= 0) ou (nCodRep <= 0) ou (nCodTra <= 0) ou
+    Se (nSemNegociacao = 1)
+    {
+      nValido = 0;
+      aMsg = "Cliente de contrato nao possui negociacao comercial ativa.";
+    }
+    Senao Se ((nCodCli <= 0) ou (nCodRep <= 0) ou (nCodTra <= 0) ou
         (nVlrLiq <= 0))
     {
       nValido = 0;

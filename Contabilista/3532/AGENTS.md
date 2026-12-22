@@ -2,6 +2,10 @@
 
 ## Acompanhamento do chamado 3532
 
+Implementação do item 2.7 confirmada por Julio em 22/12/2026. O evento de pagamento pertence ao cabeçalho da tela principal, em arquivo separado da invalidação do catálogo. Homologação não informada.
+
+Cliente Contrato 2.7 em 22/12/2026. Em iniciaOrcamento.LSP e no AntesAlterar de evento-tabela-usu_t119oct-cliente-contrato.lsp, copiar CODCPG e CODFPG da E085HCL por empresa, filial e contrato A/AT/O. Preservar o pagamento se faltar cadastro ou se o contrato for removido. Não recriar parcelas especiais. Em liberarOrcamento3 e gerarPedidosOrcamento3 validar USU_TNEGCOM ativa por empresa e cliente positivo, sem filial conforme o legado. Homologar na SGI.
+
 Diversos 2.3 em 21/12/2026. Cópia ORCAMENTO_PEDIDO_DIVERSOS.sit na pasta do chamado preparada a partir da exportação em base_conhecimento. CalculaDesconto usa tela-acao-calculaDesconto.lsp com nVlrDesc. Edição de USU_VLRDPR quando USU_SITORC = '1' AND (nCheckDesc=0 OR nVlrDesc=0). Evento da tabela em evento-tabela-usu_t119oct-diversos.lsp permite cópia com pedido em edição, desbloqueada e sem fila. Homologar importação, compilação e transação da SGI antes de publicar.
 
 Usar [pendencias.md](pendencias.md) como checklist vigente. A cada atualização de escopo ou homologação, atualizar nesse arquivo os itens, o resumo, a data e o histórico. Preservar a numeração original e manter abertos os itens não mencionados. Registrar aqui as decisões técnicas.

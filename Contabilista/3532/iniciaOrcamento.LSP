@@ -16,6 +16,7 @@ Definir Data dDatSis;
 Definir Numero nHorSis;
 Definir interno.com.senior.cwb.utils.sugereTransacao wsSugereCabOrc;
 Definir Alfa aCurAgrOrc;
+Definir Cursor CurPagInicio;
 Definir Alfa aCurTraCliOrc;
 Definir Alfa aCurFreOrc;
 Definir Alfa aFreFixoOrc;
@@ -110,6 +111,20 @@ Se (nNumOrcTela = 0)
     }
     SQL_FecharCursor(aCurAgrOrc);
     SQL_Destruir(aCurAgrOrc);
+
+    Se ((nCliConOrc > 0))
+    {
+      CurPagInicio.SQL "SELECT CODCPG, CODFPG FROM E085HCL \
+        WHERE CODEMP = :nCodEmp AND CODFIL = :nCodFil \
+        AND CODCLI = :nCliConOrc";
+      CurPagInicio.AbrirCursor();
+      Se (CurPagInicio.Achou)
+      {
+        aCodCpg = CurPagInicio.CodCpg;
+        nCodFpg = CurPagInicio.CodFpg;
+      }
+      CurPagInicio.FecharCursor();
+    }
 
     /* Transportadora do cliente do orçamento na empresa e filial da venda. */
     nTraCabOrc = 0;

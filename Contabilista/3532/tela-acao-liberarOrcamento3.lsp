@@ -24,6 +24,7 @@ Definir Funcao conferirSql();
 Definir Funcao interromper();
 
 Definir Alfa CCAB;
+Definir Numero nSemNegociacao;
 Definir Alfa CCLI;
 Definir Alfa CITE;
 Definir Alfa CROTA;
@@ -125,6 +126,10 @@ Funcao buscarCabecalho();
   SQL_UsarAbrangencia(CCAB, 0);
   SQL_UsarSQLSenior2(CCAB, 0);
   SQL_DefinirComando(CCAB, "SELECT USU_CODCLI AS nCodCli, \
+    CASE WHEN USU_T119OCT.USU_CLICON > 0 AND NOT EXISTS ( \
+      SELECT 1 FROM USU_TNEGCOM NEG WHERE NEG.USU_CODEMP = USU_T119OCT.USU_CODEMP \
+      AND NEG.USU_CODCLI = USU_T119OCT.USU_CLICON AND NEG.USU_SITREG = 'A') \
+      THEN 1 ELSE 0 END AS nSemNegociacao, \
     COALESCE(USU_NUMPED, 0) AS nNumPed, \
     COALESCE(USU_SITORC, ' ') AS aSitOrc, \
     COALESCE(USU_ORCBLO, 'N') AS aOrcBlo, \
@@ -148,6 +153,7 @@ Funcao buscarCabecalho();
   {
     nAchou = 1;
     SQL_RetornarInteiro(CCAB, "nCodCli", nCodCli);
+    SQL_RetornarInteiro(CCAB, "nSemNegociacao", nSemNegociacao);
     SQL_RetornarInteiro(CCAB, "nNumPed", nNumPed);
     SQL_RetornarInteiro(CCAB, "nCodTra", nCodTra);
     SQL_RetornarInteiro(CCAB, "nCodFpg", nCodFpg);
@@ -193,6 +199,11 @@ Funcao validarCabecalho();
   Se (nCodCli <= 0)
   {
     aMsg = "Informe o cliente do orcamento.";
+    interromper();
+  }
+  Se (nSemNegociacao = 1)
+  {
+    aMsg = "Cliente de contrato nao possui negociacao comercial ativa.";
     interromper();
   }
   Se (nCodTra <= 0)

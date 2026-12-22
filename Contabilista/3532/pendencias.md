@@ -1,11 +1,11 @@
 # Chamado 3532 · Orçamento e pedidos
 
-**19 pendências** · Atualizado em 21/12/2026
+**20 pendências** · Atualizado em 22/12/2026
 
 | Área                                  | Em aberto | Itens pendentes                   |
 | ------------------------------------- | --------: | --------------------------------- |
 | 1. Banco de dados                     |         0 | Concluída                         |
-| 2. Orçamento                          |         0 | Concluída                         |
+| 2. Orçamento                          |         1 | 2.1                               |
 | 3. Orçamento rápido                   |         1 | 3.5                               |
 | 4. Frete e transportadoras            |         2 | 4.3, 4.4                          |
 | 5. Webservices                        |         0 | Concluída                         |
@@ -62,6 +62,7 @@
 - [x] **2.4** Duplicação com e sem pedido.
 - [x] **2.5** Margem absoluta em tempo real.
 - [x] **2.6** Espelho do pedido vinculado.
+- [x] **2.7** Cliente Contrato implementado. Pagamento no cabeçalho e validação de negociação ativa na liberação e na V3.
 - [x] **3.1** Leitura de código de barras.
 - [x] **3.2** Agrupamento de produtos repetidos.
 - [x] **3.3** Quantidade por embalagem.
@@ -88,6 +89,19 @@
 - [x] Aprovação por área na F120LIM com pesquisa manual.
 - [x] Campo de erro de integração e botão Cancelar Orçamento.
 
+## Testes do Cliente Contrato · 2.7
+
+Use dois clientes contrato com condições e formas de pagamento diferentes na E085HCL da empresa e filial em teste. Após salvar, confira USU_CODCPG e USU_CODFPG no cabeçalho. O evento AntesAlterar executa na gravação.
+
+- [ ] **CC-01** Criar orçamento com cliente agrupado e conferir se o pagamento do contrato foi carregado automaticamente.
+- [ ] **CC-02** Selecionar tipo A, informar o contrato e salvar. Conferir os dois campos de pagamento contra a E085HCL.
+- [ ] **CC-03** Trocar para o segundo contrato e salvar. Conferir se ambos os campos passaram a refletir o novo contrato.
+- [ ] **CC-04** Repetir CC-02 e CC-03 com os tipos AT e O. Esperar os mesmos resultados.
+- [ ] **CC-05** Alterar somente a observação e salvar. O pagamento deve permanecer igual.
+- [ ] **CC-06** Remover o cliente contrato e salvar. O pagamento deve permanecer igual.
+- [ ] **CC-07** Em homologação, usar contrato já gravado sem negociação ativa na empresa. A liberação deve exibir o erro e impedir a entrada na fila.
+- [ ] **CC-08** Liberar com negociação ativa e processar a V3. Conferir fila PR, cliente comprador, USU_CLICON e pagamento no pedido gerado.
+
 ## Itens dispensados
 
 | Item | Decisão                                                                              |
@@ -97,6 +111,12 @@
 | 6.2  | Dispensada a equiparação com prevalência do pedido. A validação 6.3 segue em aberto. |
 
 ## Histórico de decisões e homologações
+
+- **22/12/2026** · Registrados oito testes do item 2.7 para execução. A contagem de pendências permanece por item.
+
+- **22/12/2026** · Julio confirmou a implementação do item 2.7. Não houve relato de homologação das parcelas especiais.
+
+- **22/12/2026** · 2.7 preparado nos fontes. Julio ajustou o tipo de faturamento nas interfaces. O resumo voltou a contar o erro de chaves 2.1 já listado em aberto. Mantidos 6.5 e 6.9 conforme o resumo anterior.
 
 - **21/12/2026** · 2.3 homologado. Julio marcou Informar Desconto e digitou 10%. O desconto de R$ 2,37 foi distribuído entre dois itens (R$ 0,22 e R$ 2,15) e mantido no pedido gerado.
 
