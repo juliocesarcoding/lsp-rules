@@ -9,7 +9,9 @@ Definir Alfa aHashSession;
 Definir Numero nParamCodFil;
 Definir Numero nParamCodEmp;
 Definir Numero nParamNumOrc;
-Definir Alfa aHashCar;
+Definir Alfa aUsuarioCar;
+Definir Alfa aDonoCar;
+Definir Alfa C_DUAL;
 Definir Alfa C_USU_T119CAR;
 Definir Funcao contarMarcados();
 
@@ -47,33 +49,44 @@ nPesquisar = nTexto + nContrato + nPromocao + nEstoque + nRecentes;
 nEmpCar = nParamCodEmp;
 nFilCar = nParamCodFil;
 nOrcCar = nParamNumOrc;
-aHashCar = aHashSession;
-Se ((nEmpCar <= 0) ou (nFilCar <= 0) ou (nOrcCar <= 0) ou
+Se ((CodUsu <= 0) ou (nEmpCar <= 0) ou (nFilCar <= 0) ou (nOrcCar <= 0) ou
     (nEmpCar <> USU_T119OCT_USU_CODEMP) ou (nFilCar <> USU_T119OCT_USU_CODFIL)
-    ou (nOrcCar <> USU_T119OCT_USU_NUMORC) ou (aHashCar = "") ou
-    (nCarPronto <> 1))
+    ou (nOrcCar <> USU_T119OCT_USU_NUMORC))
 {
-  Mensagem(Retorna, "Reabra o carrinho do orcamento.");
+  Mensagem(Erro, "Confira a chave do carrinho e o usuario.");
 }
 InserirValoresSGI();
 Se ((nEmpCar <> USU_T119OCT_USU_CODEMP) ou (nFilCar <> USU_T119OCT_USU_CODFIL)
-    ou (nOrcCar <> USU_T119OCT_USU_NUMORC) ou (aHashCar <> aHashSession)
-    ou (nCarPronto <> 1))
+    ou (nOrcCar <> USU_T119OCT_USU_NUMORC))
 {
-  Mensagem(Retorna, "A chave ou sessao mudou ao salvar. Reabra o carrinho.");
+  Mensagem(Erro, "O orcamento mudou ao salvar a grade.");
 }
-
+IntParaAlfa(CodUsu, aUsuarioCar);
+LimpaEspacos(aUsuarioCar);
+aDonoCar = "K" + aUsuarioCar + ":%";
+SQL_Criar(C_DUAL);
+SQL_UsarAbrangencia(C_DUAL, 0);
+SQL_UsarSQLSenior2(C_DUAL, 0);
+SQL_DefinirComando(C_DUAL, "SELECT SUBSTR(RAWTOHEX(SYS_GUID()), 1, 20) AS aMarca FROM DUAL");
+SQL_AbrirCursor(C_DUAL);
+aHashSession = "";
+Se (SQL_EOF(C_DUAL) = 0)
+  SQL_RetornarAlfa(C_DUAL, "aMarca", aHashSession);
+SQL_FecharCursor(C_DUAL);
+SQL_Destruir(C_DUAL);
+Se (aHashSession = "")
+  Mensagem(Erro, "Nao foi possivel identificar a pesquisa.");
 IniciarTransacao();
 ExecSQLEx("UPDATE USU_T119CAR SET USU_FILTER = 0 \
   WHERE USU_CODEMP = :nEmpCar AND USU_CODFIL = :nFilCar \
   AND USU_NUMORC = :nOrcCar AND USU_FILTER = 1 \
-  AND (TRIM(USU_HASH) IS NULL OR USU_HASH = :aHashCar)", nErroCar, aErroCar);
+  AND (TRIM(USU_HASH) IS NULL OR USU_HASH LIKE :aDonoCar)", nErroCar, aErroCar);
 Se ((nErroCar = 0) e (nPesquisar > 0))
 {
   ExecSQLEx("UPDATE USU_T119CAR SET USU_FILTER = 1 \
     WHERE USU_CODEMP = :nEmpCar AND USU_CODFIL = :nFilCar \
     AND USU_NUMORC = :nOrcCar \
-    AND (TRIM(USU_HASH) IS NULL OR USU_HASH = :aHashCar) \
+    AND (TRIM(USU_HASH) IS NULL OR USU_HASH LIKE :aDonoCar) \
     AND (:nTexto = 0 OR USU_CODPRO = :aBusca \
       OR UPPER(USU_PROCLI) LIKE UPPER(:aPrefixo) \
       OR UPPER(USU_DESPRO) LIKE UPPER(:aPrefixo)) \
@@ -116,11 +129,11 @@ Funcao contarMarcados();
   SQL_DefinirComando(C_USU_T119CAR, "SELECT COUNT(*) AS nMarcados \
     FROM USU_T119CAR WHERE USU_CODEMP = :nEmpCar AND USU_CODFIL = :nFilCar \
     AND USU_NUMORC = :nOrcCar AND USU_FILTER = 1 \
-    AND (TRIM(USU_HASH) IS NULL OR USU_HASH = :aHashCar)");
+    AND (TRIM(USU_HASH) IS NULL OR USU_HASH LIKE :aDonoCar)");
   SQL_DefinirInteiro(C_USU_T119CAR, "nEmpCar", nEmpCar);
   SQL_DefinirInteiro(C_USU_T119CAR, "nFilCar", nFilCar);
   SQL_DefinirInteiro(C_USU_T119CAR, "nOrcCar", nOrcCar);
-  SQL_DefinirAlfa(C_USU_T119CAR, "aHashCar", aHashCar);
+  SQL_DefinirAlfa(C_USU_T119CAR, "aDonoCar", aDonoCar);
   SQL_AbrirCursor(C_USU_T119CAR);
   SQL_RetornarInteiro(C_USU_T119CAR, "nMarcados", nMarcados);
   SQL_FecharCursor(C_USU_T119CAR);

@@ -1,11 +1,11 @@
 # Chamado 3532 · Orçamento e pedidos
 
-**21 pendências** · Atualizado em 22/12/2026
+**22 pendências** · Atualizado em 22/12/2026
 
 | Área                                  | Em aberto | Itens pendentes                   |
 | ------------------------------------- | --------: | --------------------------------- |
 | 1. Banco de dados                     |         0 | Concluída                         |
-| 2. Orçamento                          |         1 | 2.1                               |
+| 2. Orçamento                          |         2 | 2.1, 2.8                          |
 | 3. Orçamento rápido                   |         1 | 3.5                               |
 | 4. Frete e transportadoras            |         3 | 4.3, 4.4, 4.5                     |
 | 5. Webservices                        |         0 | Concluída                         |
@@ -19,6 +19,7 @@
 ### 2. Orçamento
 
 - [ ] **2.1** Erro ao validar chaves. Verificar se a empresa está preenchendo corretamente
+- [ ] **2.8** Carrinho convencional com finalização confirmada. Resta testar duas pesquisas, alteração da última quantidade sem trocar de linha, sequências na USU_T119OCI e repetição sem duplicar. Conferir reabertura pelo X, outro vendedor, bipe no mesmo orçamento e CodUsu na tela e na porta C.
 
 ### 3. Orçamento rápido
 
@@ -112,6 +113,12 @@ Use dois clientes contrato com condições e formas de pagamento diferentes na E
 | 6.2  | Dispensada a equiparação com prevalência do pedido. A validação 6.3 segue em aberto. |
 
 ## Histórico de decisões e homologações
+
+- **22/12/2026** · 2.8 parcialmente homologado. Julio confirmou que Finalizar fechou o formulário sem erro e os itens apareceram no orçamento. A causa da falha anterior não foi isolada.
+
+- **22/12/2026** · 2.8 em investigação. Após Finalizar no orçamento 106, filial 1, os produtos 37428, 37429 e 37433 permaneceram marcados com prefixo K1: e a consulta de itens não retornou linhas. Conferir a empresa, o vínculo da ação Finalizar e o retorno da porta geraCarrinho.
+
+- **22/12/2026** · 2.8 preparado nos fontes. C finaliza por orçamento e usuário. F mantém o bipe por GUID. Seleções antigas sem identificação de origem exigem conferência antes da troca de versão.
 
 - **22/12/2026** · 4.5 preparado em iniciaOrcamento.LSP para gravar frete fixo junto com o cabeçalho na venda normal.
 

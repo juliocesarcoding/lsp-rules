@@ -2,7 +2,8 @@
   Chamado 3532 - 17/12/2026
   Webservice com.senior.cwb.orcamento.geraCarrinho
   Entradas numericas: CodEmp, CodFil, NumOrc. Alfa: HashSession e Acao.
-  G ou vazio gera o catalogo. F confirma somente a selecao da sessao.
+  G ou vazio gera o catalogo. F confirma o bipe por GUID.
+  C confirma as marcacoes do usuario no orcamento, inclusive de pesquisas anteriores.
   Saidas: statusRetorno (1/0), mensagemRetorno (alfa).
   Gera o catalogo. A selecao e a inclusao no orcamento sao etapas distintas.
 */
@@ -14,6 +15,8 @@ Definir Alfa aTabela;
 Definir Funcao contextoFiscal();
 Definir Alfa aAcao;
 Definir Alfa aHash;
+Definir Alfa aUsuarioCar;
+Definir Alfa aHashLinha;
 Definir Alfa aCodPro;
 Definir Alfa aCodDep;
 Definir Alfa aDepEst;
@@ -59,6 +62,8 @@ nCodFil = geraCarrinho.CodFil;
 nNumOrc = geraCarrinho.NumOrc;
 aHash = geraCarrinho.HashSession;
 aAcao = geraCarrinho.Acao;
+nStatus = 0;
+nErro = 0;
 LimpaEspacos(aAcao);
 LimpaEspacos(aHash);
 Se (aAcao = "")
@@ -71,7 +76,8 @@ Se ((nCodEmp <= 0) ou (nCodFil <= 0) ou (nNumOrc <= 0))
 {
   aMsg = "Informe empresa, filial e numero do orcamento.";
 }
-Senao Se (((aAcao <> "G") e (aAcao <> "F")) ou
+Senao Se (((aAcao <> "G") e (aAcao <> "F") e (aAcao <> "C")) ou
+          ((aAcao = "C") e (CodUsu <= 0)) ou
           ((aAcao = "F") e (aHash = "")))
 {
   aMsg = "Acao invalida ou confirmacao sem sessao.";
@@ -92,7 +98,7 @@ Senao
   {
     buscarTabelas();
   }
-  Se ((nErro = 0) e (nCodCli > 0) e (aAcao = "F"))
+  Se ((nErro = 0) e (nCodCli > 0) e ((aAcao = "F") ou (aAcao = "C")))
   {
     contextoFiscal();
     Se (nErro = 0)
@@ -162,7 +168,7 @@ Senao
     FinalizarTransacao();
     nStatus = 1;
     aMsg = "Carrinho do orcamento atualizado.";
-    Se (aAcao = "F")
+    Se ((aAcao = "F") ou (aAcao = "C"))
     {
       aMsg = "Itens incluidos. Simule novamente o orcamento.";
     }
@@ -336,29 +342,41 @@ Funcao confirmar();
   SQL_Destruir(C_USU_T119OCI);
 
   @ O filtro visual nao limita o lote. Bloquear somente a selecao atual. @
+  Se (aAcao = "C")
+  {
+    IntParaAlfa(CodUsu, aUsuarioCar);
+    LimpaEspacos(aUsuarioCar);
+    aHash = "K" + aUsuarioCar + ":%";
+  }
   SQL_Criar(C_USU_T119CAR);
   SQL_UsarAbrangencia(C_USU_T119CAR, 0);
   SQL_UsarSQLSenior2(C_USU_T119CAR, 0);
   SQL_DefinirComando(C_USU_T119CAR, "SELECT USU_CODPRO, USU_QTDMAX, \
-    USU_PROQTD, USU_PROPRE, USU_CODTPR, USU_PREANT, USU_PEDCLI, USU_SEQPCL \
+    USU_PROQTD, USU_PROPRE, USU_CODTPR, USU_PREANT, USU_PEDCLI, USU_SEQPCL, USU_HASH \
     FROM USU_T119CAR WHERE USU_CODEMP = :nCodEmp \
     AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
-    AND USU_HASH = :aHash AND USU_PROSEL = 'T' \
+    AND ((:aAcao = 'C' AND USU_HASH LIKE :aHash) \
+      OR (:aAcao = 'F' AND USU_HASH = :aHash AND USU_HASH NOT LIKE 'K%')) \
+    AND USU_PROSEL = 'T' \
     AND COALESCE(USU_ADDPED, 'N') <> 'S' \
     ORDER BY USU_SEQPCL, USU_CODPRO, USU_QTDMAX FOR UPDATE");
   SQL_DefinirInteiro(C_USU_T119CAR, "nCodEmp", nCodEmp);
   SQL_DefinirInteiro(C_USU_T119CAR, "nCodFil", nCodFil);
   SQL_DefinirInteiro(C_USU_T119CAR, "nNumOrc", nNumOrc);
   SQL_DefinirAlfa(C_USU_T119CAR, "aHash", aHash);
+  SQL_DefinirAlfa(C_USU_T119CAR, "aAcao", aAcao);
   SQL_AbrirCursor(C_USU_T119CAR);
   Se (SQL_EOF(C_USU_T119CAR) <> 0)
   {
     nErro = 1;
     aErro = "Selecione produtos nesta sessao antes de confirmar.";
+    Se (aAcao = "C")
+      aErro = "Nenhum produto marcado para este usuario e orcamento. Confira a gravacao da grade.";
   }
   Enquanto ((SQL_EOF(C_USU_T119CAR) = 0) e (nErro = 0))
   {
     SQL_RetornarAlfa(C_USU_T119CAR, "USU_CODPRO", aCodPro);
+    SQL_RetornarAlfa(C_USU_T119CAR, "USU_HASH", aHashLinha);
     SQL_RetornarAlfa(C_USU_T119CAR, "USU_CODTPR", aCodTpr);
     SQL_RetornarFlutuante(C_USU_T119CAR, "USU_QTDMAX", nQtdMax);
     SQL_RetornarFlutuante(C_USU_T119CAR, "USU_PROQTD", nQtdOrc);
@@ -445,7 +463,7 @@ Funcao incluirItem();
       USU_PROQTD = 1, USU_PEDCLI = ' ', USU_SEQPCL = 0, USU_ADDPED = 'N' \
       WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
       AND USU_NUMORC = :nNumOrc AND USU_CODPRO = :aCodPro \
-      AND USU_QTDMAX = :nQtdMax AND USU_HASH = :aHash \
+      AND USU_QTDMAX = :nQtdMax AND USU_HASH = :aHashLinha \
       AND USU_PROSEL = 'T'", nErro, aErro);
   }
 }

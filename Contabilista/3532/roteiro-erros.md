@@ -280,13 +280,13 @@ Copie uma linha por tentativa. Use Aprovado, Reprovado ou Bloqueado. Se não hou
 
   **Resultado esperado** — Informar ausência de seleção e não inserir itens.
 
-- [ ] **IT-12 · Faixa já selecionada** · Duas sessões
+- [ ] **IT-12 · Faixa já selecionada** · Dois usuários
 
-  1. Abra o mesmo carrinho em A e B.
+  1. Abra o mesmo carrinho com usuários distintos A e B.
   2. Em A marque e salve uma faixa. Em B tente a mesma faixa.
   3. Confira a seleção de A.
 
-  **Resultado esperado** — B não pode assumir a seleção da outra sessão.
+  **Resultado esperado** — B não pode assumir ou finalizar a seleção de A. Ao reabrir com o mesmo usuário A, a seleção gravada continua disponível.
 
 - [ ] **IT-13 · Preço alterado durante seleção** · Dados preparados
 

@@ -1,6 +1,6 @@
 /*
-  Chamado 3532 - 17/12/2026. SGI Cancelar/Sair sem confirmar.
-  Executar apos cancelar edicao da grade. Nao chamar ao fechar recursivamente.
+  Historico da versao por sessao. Nao vincular na SGI.
+  O carrinho convencional preserva a selecao ao sair pelo X.
 */
 Definir Alfa aErroCar;
 Definir Alfa aHashSession;
