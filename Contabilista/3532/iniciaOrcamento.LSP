@@ -1,6 +1,6 @@
 /*
   Chamado: 3532
-  Alteracao: 10/12/2026
+  Alteracao: 22/12/2026
   Contexto: acao SGI InserirNovoOrcamento.
   Adaptacao da versao funcional para USU_SEQ_T119OCT.NEXTVAL.
   Criar a sequence antes de usar; compilacao e homologacao pendentes.
@@ -20,6 +20,7 @@ Definir Cursor CurPagInicio;
 Definir Alfa aCurTraCliOrc;
 Definir Alfa aCurFreOrc;
 Definir Alfa aFreFixoOrc;
+Definir Alfa aNomTraOrc;
 Definir Alfa aTipFatOrc;
 Definir Alfa aTnsCabOrc;
 Definir Alfa aErroWsOrc;
@@ -80,6 +81,7 @@ Se (nNumOrcTela = 0)
   Se (aCodMoe = "")
     Mensagem(Erro, "Confira a moeda do país cadastrado para a empresa.");
 
+  aFreFixoOrc = "N";
   Se (isVendaRapida=1)
   {
     nTraCabOrc = 3;
@@ -149,7 +151,8 @@ Se (nNumOrcTela = 0)
     {
       SQL_Criar(aCurFreOrc);
       SQL_UsarSQLSenior2(aCurFreOrc, 1);
-      SQL_DefinirComando(aCurFreOrc, "SELECT USU_FREFIX, USU_VLRFRE FROM E073TRA WHERE CODTRA = :nTraCabOrc");
+      SQL_DefinirComando(aCurFreOrc, "SELECT USU_FREFIX, USU_VLRFRE, NOMTRA, CIFFOB \
+        FROM E073TRA WHERE CODTRA = :nTraCabOrc");
       SQL_DefinirInteiro(aCurFreOrc, "nTraCabOrc", nTraCabOrc);
       SQL_AbrirCursor(aCurFreOrc);
       Se (SQL_EOF(aCurFreOrc) = 0)
@@ -158,12 +161,16 @@ Se (nNumOrcTela = 0)
         Se (aFreFixoOrc = "S")
         {
           aSomaCabOrc = "S";
+          SQL_RetornarAlfa(aCurFreOrc, "NOMTRA", aNomTraOrc);
+          SQL_RetornarAlfa(aCurFreOrc, "CIFFOB", aCifCabOrc);
           SQL_RetornarFlutuante(aCurFreOrc, "USU_VLRFRE", nFreCabOrc);
           nFrdCabOrc = nFreCabOrc;
         }
       }
       SQL_FecharCursor(aCurFreOrc);
       SQL_Destruir(aCurFreOrc);
+      Se ((aFreFixoOrc = "S") e (nFreCabOrc < 0))
+        Mensagem(Erro, "Confira o valor de frete fixo no cadastro da transportadora.");
     }
   }
 
@@ -243,6 +250,16 @@ Funcao iniciaOrcamento();
     :aTipFatOrc,:nCliConOrc,'A','N','N',:aTnsCabOrc, \
     :nTraCabOrc,:aSomaCabOrc,:aCifCabOrc, \
     :nFreCabOrc,:nFrdCabOrc, :nSitOrc)", nErroOrc, aErroOrc);
+  /* A consulta da SGI precisa encontrar a transportadora ao recarregar.
+     Frete fixo inclui retirada gratuita. Usar o prazo inicial das retiradas. */
+  Se ((nErroOrc = 0) e (aFreFixoOrc = "S"))
+  {
+    ExecSQLEx("INSERT INTO USU_TCOTFRE2 \
+      (USU_CODEMP, USU_CODFIL, USU_NUMORC, USU_CODTRA, USU_NOMTRA, \
+       USU_DIAENT, USU_VLRENT, USU_PREENT, USU_CIFFOB, USU_SOMFRE) \
+      VALUES (:nCodEmp, :nCodFil, :nProxOrc, :nTraCabOrc, :aNomTraOrc, \
+       0, :nFreCabOrc, :dDatSis, :aCifCabOrc, :aSomaCabOrc)", nErroOrc, aErroOrc);
+  }
   Se (nErroOrc = 0)
   {
     FinalizarTransacao();

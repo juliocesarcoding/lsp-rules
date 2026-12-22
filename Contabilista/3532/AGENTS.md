@@ -2,6 +2,8 @@
 
 ## Acompanhamento do chamado 3532
 
+4.5 em 22/12/2026. Iniciar orçamento normal com transportadora padrão de frete fixo grava USU_TCOTFRE2 na transação do cabeçalho, inclusive com valor zero. A cotação usa prazo inicial zero e data do sistema como nas retiradas. Homologar na SGI.
+
 Implementação do item 2.7 confirmada por Julio em 22/12/2026. O evento de pagamento pertence ao cabeçalho da tela principal, em arquivo separado da invalidação do catálogo. Homologação não informada.
 
 Cliente Contrato 2.7 em 22/12/2026. Em iniciaOrcamento.LSP e no AntesAlterar de evento-tabela-usu_t119oct-cliente-contrato.lsp, copiar CODCPG e CODFPG da E085HCL por empresa, filial e contrato A/AT/O. Preservar o pagamento se faltar cadastro ou se o contrato for removido. Não recriar parcelas especiais. Em liberarOrcamento3 e gerarPedidosOrcamento3 validar USU_TNEGCOM ativa por empresa e cliente positivo, sem filial conforme o legado. Homologar na SGI.

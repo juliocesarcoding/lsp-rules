@@ -1,13 +1,13 @@
 # Chamado 3532 · Orçamento e pedidos
 
-**20 pendências** · Atualizado em 22/12/2026
+**21 pendências** · Atualizado em 22/12/2026
 
 | Área                                  | Em aberto | Itens pendentes                   |
 | ------------------------------------- | --------: | --------------------------------- |
 | 1. Banco de dados                     |         0 | Concluída                         |
 | 2. Orçamento                          |         1 | 2.1                               |
 | 3. Orçamento rápido                   |         1 | 3.5                               |
-| 4. Frete e transportadoras            |         2 | 4.3, 4.4                          |
+| 4. Frete e transportadoras            |         3 | 4.3, 4.4, 4.5                     |
 | 5. Webservices                        |         0 | Concluída                         |
 | 6. Integração e manutenção de pedidos |         4 | 6.3, 6.4, 6.5, 6.9                |
 | 7. Magento                            |         7 | 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7 |
@@ -28,6 +28,7 @@
 
 - [ ] **4.3** Confirmar tela de exclusão de transportadoras.
 - [ ] **4.4** Conferir retirada dos códigos fixos de transportadoras das regras.
+- [ ] **4.5** Homologar novo orçamento do cliente 365581 com transportadora 143 e frete zero. Antes de calcular frete, conferir a linha em USU_TCOTFRE2 e salvar o cabeçalho sem erro de referência. Conferir também frete fixo positivo e recotação.
 
 ### 6. Integração e manutenção de pedidos
 
@@ -111,6 +112,8 @@ Use dois clientes contrato com condições e formas de pagamento diferentes na E
 | 6.2  | Dispensada a equiparação com prevalência do pedido. A validação 6.3 segue em aberto. |
 
 ## Histórico de decisões e homologações
+
+- **22/12/2026** · 4.5 preparado em iniciaOrcamento.LSP para gravar frete fixo junto com o cabeçalho na venda normal.
 
 - **22/12/2026** · Registrados oito testes do item 2.7 para execução. A contagem de pendências permanece por item.
 
