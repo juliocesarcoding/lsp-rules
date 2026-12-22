@@ -145,27 +145,31 @@ Se (nNumOrcTela = 0)
     SQL_Destruir(aCurTraCliOrc);
     aSomaCabOrc = USU_T119OCT_USU_SOMFRE;
     aCifCabOrc = USU_T119OCT_USU_CIFFOB;
-    nFreCabOrc = USU_T119OCT_USU_VLRFRE;
-    nFrdCabOrc = USU_T119OCT_USU_VLRFRD;
+    nFreCabOrc = 0;
+    nFrdCabOrc = 0;
     Se (nTraCabOrc > 0)
     {
       SQL_Criar(aCurFreOrc);
       SQL_UsarSQLSenior2(aCurFreOrc, 1);
-      SQL_DefinirComando(aCurFreOrc, "SELECT USU_FREFIX, USU_VLRFRE, NOMTRA, CIFFOB \
-        FROM E073TRA WHERE CODTRA = :nTraCabOrc");
+      /* Somente frete fixo com valor informado gera cotacao inicial. Zero e valido. */
+      SQL_DefinirComando(aCurFreOrc, "SELECT USU_VLRFRE, NOMTRA, CIFFOB \
+        FROM E073TRA WHERE CODTRA = :nTraCabOrc \
+          AND USU_FREFIX = 'S' AND USU_VLRFRE IS NOT NULL");
       SQL_DefinirInteiro(aCurFreOrc, "nTraCabOrc", nTraCabOrc);
       SQL_AbrirCursor(aCurFreOrc);
       Se (SQL_EOF(aCurFreOrc) = 0)
       {
-        SQL_RetornarAlfa(aCurFreOrc, "USU_FREFIX", aFreFixoOrc);
-        Se (aFreFixoOrc = "S")
-        {
-          aSomaCabOrc = "S";
-          SQL_RetornarAlfa(aCurFreOrc, "NOMTRA", aNomTraOrc);
-          SQL_RetornarAlfa(aCurFreOrc, "CIFFOB", aCifCabOrc);
-          SQL_RetornarFlutuante(aCurFreOrc, "USU_VLRFRE", nFreCabOrc);
-          nFrdCabOrc = nFreCabOrc;
-        }
+        aFreFixoOrc = "S";
+        aSomaCabOrc = "S";
+        SQL_RetornarAlfa(aCurFreOrc, "NOMTRA", aNomTraOrc);
+        SQL_RetornarAlfa(aCurFreOrc, "CIFFOB", aCifCabOrc);
+        SQL_RetornarFlutuante(aCurFreOrc, "USU_VLRFRE", nFreCabOrc);
+        nFrdCabOrc = nFreCabOrc;
+      }
+      Senao
+      {
+        /* Sem linha em USU_TCOTFRE2, aguardar a escolha em Calcular Frete. */
+        nTraCabOrc = 0;
       }
       SQL_FecharCursor(aCurFreOrc);
       SQL_Destruir(aCurFreOrc);
