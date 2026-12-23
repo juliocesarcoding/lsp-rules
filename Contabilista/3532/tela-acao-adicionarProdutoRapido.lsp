@@ -443,10 +443,10 @@ Se (aCodPro <> "")
     ExecSQLEx("INSERT INTO USU_T119OCI \
       (USU_CODEMP, USU_CODFIL, USU_NUMORC, USU_SEQIPD, USU_CODPRO, USU_CODDER, \
       USU_CODDEP, USU_TNSPRO, USU_CODTPR, USU_QTDORC, USU_QTDABE, USU_PREUNI, \
-      USU_ULTPRE, USU_PEDCLI, USU_SEQPCL, USU_UNIMED, USU_CPLIPC, USU_SITIPD) \
+      USU_ULTPRE, USU_PEDCLI, USU_SEQPCL, USU_UNIMED, USU_CPLIPC, USU_SITIPD, USU_UNIVEN) \
       VALUES (:nCodEmp, :nCodFil, :nNumOrc, :nSeqItem, :aCodPro, ' ', :aCodDep, \
       :aRetTns, :aCodTpr, :nQtdOrc, :nQtdOrc, :nPreUni, :nUltPre, \
-      :aPedCli, :aSeqPcl, :aUniMed, :aCplIpc, '1')", nErro, aErro);
+      :aPedCli, :aSeqPcl, :aUniMed, :aCplIpc, '1', :aUniMed)", nErro, aErro);
   }
   Se (nErro <> 0)
   {

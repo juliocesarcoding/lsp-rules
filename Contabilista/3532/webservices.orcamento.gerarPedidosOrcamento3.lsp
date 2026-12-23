@@ -176,6 +176,9 @@ Definir Data dDatEnt;
 Definir Alfa aCodStr;
 Definir Data dVctPar;
 Definir Alfa aMarAbs;
+Definir Alfa aTipLig;
+Definir Alfa aEmaReq;
+Definir Alfa aFatPdv;
 
 /* Somente chaves e dados de conferencia. Os itens ficam no proprio WS. */
 lLote.DefinirCampos();
@@ -565,6 +568,7 @@ Funcao montarCabecalho();
     USU_VLRENC, USU_VLROUT, USU_VLRDAR, USU_VLROUD, USU_PERDS1, USU_PERDS2, \
     USU_PERDS3, USU_PERDS4, USU_PERDS5, USU_PEDCLI, USU_OBSORC, USU_TEMPAR, \
     USU_PGTANT, USU_ACEPAR, USU_CATCLI, USU_CODMOE, USU_TIPFAT, USU_RESEST, \
+    USU_TIPLIG, USU_EMAREQ, USU_FATPDV, \
     USU_CLICON, USU_NROPRO, USU_IDMAGENTO, USU_VLRLIQ, USU_MARABS \
     , CASE WHEN USU_T119OCT.USU_CLICON > 0 AND NOT EXISTS ( \
       SELECT 1 FROM USU_TNEGCOM NEG WHERE NEG.USU_CODEMP = USU_T119OCT.USU_CODEMP \
@@ -622,6 +626,9 @@ Funcao montarCabecalho();
     SQL_RetornarAlfa(C_USU_T119OCT, "USU_CODMOE", aCodMoe);
     SQL_RetornarAlfa(C_USU_T119OCT, "USU_TIPFAT", aTipFat);
     SQL_RetornarAlfa(C_USU_T119OCT, "USU_RESEST", aResEst);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_TIPLIG", aTipLig);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_EMAREQ", aEmaReq);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_FATPDV", aFatPdv);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_CLICON", nCliCon);
     SQL_RetornarInteiro(C_USU_T119OCT, "nSemNegociacao", nSemNegociacao);
     SQL_RetornarInteiro(C_USU_T119OCT, "USU_NROPRO", nNroPro);
@@ -738,6 +745,15 @@ Funcao montarCabecalho();
     wsPed.pedido.usuario.cmpUsu = "USU_IDMAGENTO";
     IntParaAlfa(nIdMag, aIdMag);
     wsPed.pedido.usuario.vlrUsu = aIdMag;
+    wsPed.pedido.usuario.CriarLinha();
+    wsPed.pedido.usuario.cmpUsu = "USU_EMAREQ";
+    wsPed.pedido.usuario.vlrUsu = aEmaReq;
+    wsPed.pedido.usuario.CriarLinha();
+    wsPed.pedido.usuario.cmpUsu = "USU_tipLig";
+    wsPed.pedido.usuario.vlrUsu = aTipLig;
+    wsPed.pedido.usuario.CriarLinha();
+    wsPed.pedido.usuario.cmpUsu = "USU_FATPDV";
+    wsPed.pedido.usuario.vlrUsu = aFatPdv;
   }
 }
 

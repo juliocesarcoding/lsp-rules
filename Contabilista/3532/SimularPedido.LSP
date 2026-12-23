@@ -180,6 +180,7 @@ Definir Alfa aCabAcePar;
 Definir Numero nCabCatCli;
 Definir Alfa aCabTemPar;
 Definir Alfa aCabCodMoe;
+Definir Alfa aMoedaEnvio;
 Definir Cursor curCab;
 Definir Cursor curIte;
 Definir Cursor curParExistente;
@@ -1028,6 +1029,12 @@ aCabDocIdeItm = curCab.USU_DOCIDEITM;
 aCabCadItm = curCab.USU_CADITM;
 curCab.FecharCursor();
 
+/* Conferir a moeda do preco sem alterar a copia usada na releitura. */
+aMoedaEnvio = aCabCodMoe;
+LimpaEspacos(aMoedaEnvio);
+Se (aMoedaEnvio = "")
+  Mensagem(Erro, "Orcamento sem moeda do preco (USU_CODMOE). Confira a moeda do pais da empresa.");
+
 IniciaBarraProgresso(3);
 nBarra = 1;
 AtualizaBarraProgresso("Simulacao do Orcamento", "Preparando os itens", "SIM", 3);
@@ -1083,7 +1090,7 @@ wsSim.pedido.pgtAnt = aCabPgtAnt;
 wsSim.pedido.acePar = aCabAcePar;
 wsSim.pedido.catCli = nCabCatCli;
 wsSim.pedido.temPar = aCabTemPar;
-wsSim.pedido.codMoe = aCabCodMoe;
+wsSim.pedido.codMoe = aMoedaEnvio;
 Se (nPedOrc > 0)
   wsSim.pedido.numPed = nPedOrc;
 wsSim.pedido.numInt = aCabNumInt;
@@ -1111,14 +1118,25 @@ Se (nCabCotMoe <> 0)
 wsSim.pedido.fecMoe = aCabFecMoe;
 Se (nCabCodCdi > 0)
   wsSim.pedido.codCdi = nCabCodCdi;
-wsSim.pedido.codFcr = aCabCodFcr;
-Se (dCabDatFcr > 0)
-  wsSim.pedido.datFcr = dCabDatFcr;
-wsSim.pedido.codMcp = aCabCodMcp;
-Se (dCabDatMfp > 0)
-  wsSim.pedido.datMfp = dCabDatMfp;
-Se (nCabCotMfp <> 0)
-  wsSim.pedido.cotMfp = nCabCotMfp;
+/* Omitir cada indice opcional e sua cotacao quando nao informado. */
+aMoedaEnvio = aCabCodFcr;
+LimpaEspacos(aMoedaEnvio);
+Se (aMoedaEnvio <> "")
+{
+  wsSim.pedido.codFcr = aMoedaEnvio;
+  Se (dCabDatFcr > 0)
+    wsSim.pedido.datFcr = dCabDatFcr;
+}
+aMoedaEnvio = aCabCodMcp;
+LimpaEspacos(aMoedaEnvio);
+Se (aMoedaEnvio <> "")
+{
+  wsSim.pedido.codMcp = aMoedaEnvio;
+  Se (dCabDatMfp > 0)
+    wsSim.pedido.datMfp = dCabDatMfp;
+  Se (nCabCotMfp <> 0)
+    wsSim.pedido.cotMfp = nCabCotMfp;
+}
 Se (nCabSeqCto > 0)
   wsSim.pedido.seqCto = nCabSeqCto;
 Se (nCabSeqCob > 0)
@@ -1374,17 +1392,27 @@ Enquanto (curIte.Achou)
     wsSim.pedido.itemProduto.perIcm = nItemPerIcm;
   Se (dItemDatGer > 0)
     wsSim.pedido.itemProduto.datGer = dItemDatGer;
-  wsSim.pedido.itemProduto.codMcp = aItemCodMcp;
-  Se (dItemDatMfp > 0)
-    wsSim.pedido.itemProduto.datMfp = dItemDatMfp;
-  Se (nItemCotMfp <> 0)
-    wsSim.pedido.itemProduto.cotMfp = nItemCotMfp;
-  Se (dItemDatMoe > 0)
-    wsSim.pedido.itemProduto.datMoe = dItemDatMoe;
-  Se (nItemCotMoe <> 0)
-    wsSim.pedido.itemProduto.cotMoe = nItemCotMoe;
-  wsSim.pedido.itemProduto.fecMoe = aItemFecMoe;
-  wsSim.pedido.itemProduto.codMoe = aItemCodMoe;
+  aMoedaEnvio = aItemCodMcp;
+  LimpaEspacos(aMoedaEnvio);
+  Se (aMoedaEnvio <> "")
+  {
+    wsSim.pedido.itemProduto.codMcp = aMoedaEnvio;
+    Se (dItemDatMfp > 0)
+      wsSim.pedido.itemProduto.datMfp = dItemDatMfp;
+    Se (nItemCotMfp <> 0)
+      wsSim.pedido.itemProduto.cotMfp = nItemCotMfp;
+  }
+  aMoedaEnvio = aItemCodMoe;
+  LimpaEspacos(aMoedaEnvio);
+  Se (aMoedaEnvio <> "")
+  {
+    wsSim.pedido.itemProduto.codMoe = aMoedaEnvio;
+    Se (dItemDatMoe > 0)
+      wsSim.pedido.itemProduto.datMoe = dItemDatMoe;
+    Se (nItemCotMoe <> 0)
+      wsSim.pedido.itemProduto.cotMoe = nItemCotMoe;
+    wsSim.pedido.itemProduto.fecMoe = aItemFecMoe;
+  }
   Se (nItemPerPif <> 0)
     wsSim.pedido.itemProduto.perPif = nItemPerPif;
   Se (nItemPerCff <> 0)

@@ -1,0 +1,18 @@
+$ErrorActionPreference = 'Stop'
+$fonte = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'webservices.int.orcamento.GravarOrcamento.lsp') -Raw -Encoding UTF8
+$indice = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'indice-idempotencia.sql') -Raw
+if ($fonte -match 'InserirValoresSGI|AtualizarTabela|Mensagem\(|BarraProgresso|GravarPedidos_|VENDA_RAPIDA|USU_T119OCT_USU_') {throw 'Dependencia indevida'}
+if (($fonte.Split('{').Length -ne $fonte.Split('}').Length)) {throw 'Blocos'}
+foreach ($op in 'IniciarTransacao','FinalizarTransacao','DesfazerTransacao','wsSim.Executar'){
+  if ([regex]::Matches($fonte,[regex]::Escape($op+'();')).Count -ne 1) {throw $op}
+}
+$pos=-1
+foreach($fase in 'curAnterior.AbrirCursor()', 'IniciarTransacao()', 'USU_SEQ_T119OCT.NEXTVAL', 'INSERT INTO USU_T119OCT','INSERT INTO USU_T119OCI','wsSim.Executar()', 'invalidarMargem();','aEtapa = "Margem"', 'calcularItens();','aEtapa = "Liberacao"', 'FROM USU_TFPGCPGTRA', 'INSERT INTO USU_T119INT','INSERT INTO USU_T119APV', "USU_SITORC = '4'",'FinalizarTransacao()', 'EncerrarLinha:', 'DesfazerTransacao()', 'GravarOrcamento.retorno.CriarLinha()'){
+  $pos=$fonte.IndexOf($fase,$pos+1)
+  if ($pos -lt 0){throw $fase}
+}
+foreach ($trecho in 'Se (nItemQtdVen > 0)','wsSim.pedido.itemProduto.codStr = aItemCodStr;', 'retornoItemProduto.codStr;', 'Se (nStatus <> 1) VaPara EncerrarLinha;', 'aMsg = aFalhasSim; VaPara EncerrarLinha;', 'nSucesso = 2;', 'aOrigem = "INT";', 'nMarAbs = 0;', 'nQtdDisp = nQtdDisp - curSoma.USU_QTDORC;', 'wsSim.pedido.ExcluirLinha();'){
+  if (!$fonte.Contains($trecho)){throw $trecho}
+}
+if (!$indice.Contains('CREATE UNIQUE INDEX') -or !$indice.Contains('USU_IDEEXT')){throw 'Indice'}
+'OK - estrutura, ordem transacional, falhas, idempotencia e independencia de tela'
