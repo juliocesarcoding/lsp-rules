@@ -12,7 +12,7 @@ Definir Cursor curE019SUB;
 Definir Cursor curE075PRO;
 Definir Cursor curE001TNS;
 Definir Cursor curSaldo;
-Definir Cursor curSequencia;
+Definir Alfa C_SEQ_ORC;
 Definir Cursor curUnidadeProduto;
 Definir Alfa aCodPro;
 Definir Alfa aUniMed;
@@ -406,16 +406,30 @@ Se (aCodPro <> "")
   }
   Senao
   {
-    curSequencia.SQL "SELECT USU_SEQIPD FROM USU_T119OCI \
-      WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
-      AND USU_NUMORC = :nNumOrc \
-      ORDER BY USU_SEQIPD DESC";
-
-    curSequencia.AbrirCursor();
-    nSeqItem = 1;
-    Se (curSequencia.Achou)
-      nSeqItem = curSequencia.USU_SEQIPD + 1;
-    curSequencia.FecharCursor();
+    @ Reservar tambem sequencias do pedido removidas da copia. @
+    SQL_Criar(C_SEQ_ORC);
+    SQL_UsarAbrangencia(C_SEQ_ORC, 0);
+    SQL_UsarSQLSenior2(C_SEQ_ORC, 0);
+    SQL_DefinirComando(C_SEQ_ORC, "SELECT SUM(X.ativo) AS nItens, MAX(X.seq) AS nSeqItem FROM ( \
+        SELECT COUNT(*) AS ativo, COALESCE(MAX(USU_SEQIPD), 0) AS seq FROM USU_T119OCI \
+        WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
+        UNION ALL SELECT 0, COALESCE(MAX(P.SEQIPD), 0) FROM USU_T119OCT O \
+        JOIN E120IPD P ON P.CODEMP = O.USU_CODEMP AND P.CODFIL = O.USU_CODFIL AND P.NUMPED = O.USU_NUMPED \
+        WHERE O.USU_CODEMP = :nCodEmp AND O.USU_CODFIL = :nCodFil \
+        AND O.USU_NUMORC = :nNumOrc AND O.USU_NUMPED > 0) X");
+    SQL_DefinirInteiro(C_SEQ_ORC, "nCodEmp", nCodEmp);
+    SQL_DefinirInteiro(C_SEQ_ORC, "nCodFil", nCodFil);
+    SQL_DefinirInteiro(C_SEQ_ORC, "nNumOrc", nNumOrc);
+    SQL_AbrirCursor(C_SEQ_ORC);
+    SQL_RetornarInteiro(C_SEQ_ORC, "nSeqItem", nSeqItem);
+    SQL_FecharCursor(C_SEQ_ORC);
+    SQL_Destruir(C_SEQ_ORC);
+    nSeqItem++;
+    Se (nSeqItem > 9999)
+    {
+      DesfazerTransacao();
+      Mensagem(Erro, "Limite de sequencias do pedido atingido.");
+    }
     Se ((aPedCli <> "") e (aPedCli <> "0"))
     {
       IntParaAlfa(nSeqItem, aSeqPcl);
@@ -429,10 +443,10 @@ Se (aCodPro <> "")
     ExecSQLEx("INSERT INTO USU_T119OCI \
       (USU_CODEMP, USU_CODFIL, USU_NUMORC, USU_SEQIPD, USU_CODPRO, USU_CODDER, \
       USU_CODDEP, USU_TNSPRO, USU_CODTPR, USU_QTDORC, USU_QTDABE, USU_PREUNI, \
-      USU_ULTPRE, USU_PEDCLI, USU_SEQPCL, USU_UNIMED, USU_CPLIPC) \
+      USU_ULTPRE, USU_PEDCLI, USU_SEQPCL, USU_UNIMED, USU_CPLIPC, USU_SITIPD) \
       VALUES (:nCodEmp, :nCodFil, :nNumOrc, :nSeqItem, :aCodPro, ' ', :aCodDep, \
       :aRetTns, :aCodTpr, :nQtdOrc, :nQtdOrc, :nPreUni, :nUltPre, \
-      :aPedCli, :aSeqPcl, :aUniMed, :aCplIpc)", nErro, aErro);
+      :aPedCli, :aSeqPcl, :aUniMed, :aCplIpc, '1')", nErro, aErro);
   }
   Se (nErro <> 0)
   {

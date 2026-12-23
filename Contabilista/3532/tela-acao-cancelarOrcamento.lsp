@@ -69,6 +69,15 @@ Se (nErro <> 0)
   DesfazerTransacao();
   Mensagem(Erro, aErro);
 }
+ExecSQLEx("UPDATE USU_T119OCI SET USU_SITIPD = '6' \
+  WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+  AND USU_NUMORC = :nNumOrc", nErro, aErro);
+Se (nErro <> 0)
+{
+  DesfazerTransacao();
+  Mensagem(Erro, aErro);
+}
 FinalizarTransacao();
 AtualizarTabela("USU_T119OCT");
+AtualizarTabela("USU_T119OCI");
 Mensagem(Retorna, "Orcamento cancelado. Nenhum pedido foi alterado.");

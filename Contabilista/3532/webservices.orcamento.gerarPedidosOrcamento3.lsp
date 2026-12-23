@@ -73,6 +73,8 @@ Definir Funcao conferirRetorno();
 Definir Funcao contarItens();
 Definir Funcao conferirItens();
 Definir Funcao conferirCopia();
+Definir Funcao montarExclusoes();
+Definir Numero nIteExc;
 Definir Funcao gravarVinculo();
 Definir Funcao fecharPedido();
 Definir Funcao registrarResultado();
@@ -1138,7 +1140,11 @@ Funcao prepararAlteracao();
         AND OCI.USU_CODPRO = IPD.CODPRO \
         AND COALESCE(OCI.USU_CODDER, ' ') = COALESCE(IPD.CODDER, ' ') \
         WHERE IPD.CODEMP = :nCodEmp AND IPD.CODFIL = :nCodFil \
-        AND IPD.NUMPED = :nNumPed AND (OCI.USU_SEQIPD IS NULL \
+        AND IPD.NUMPED = :nNumPed AND ((OCI.USU_SEQIPD IS NULL AND NOT ( \
+        IPD.QTDPED > 0 AND COALESCE(IPD.QTDABE, 0) = IPD.QTDPED AND EXISTS ( \
+          SELECT 1 FROM USU_T119APV A WHERE A.USU_CODEMP = :nCodEmp AND A.USU_CODFIL = :nCodFil \
+          AND A.USU_NUMORC = :nNumOrc AND A.USU_OBSAPV = 'EXCIPD|' || :nNumOrc || '|' || IPD.NUMPED || '|' || IPD.SEQIPD || '|' || \
+        LENGTH(RTRIM(IPD.CODPRO)) || ':' || RTRIM(IPD.CODPRO) || '|' || COALESCE(RTRIM(IPD.CODDER), ' ') || '|'))) \
         OR OCI.USU_QTDORC < IPD.QTDPED - COALESCE(IPD.QTDABE, 0))");
       SQL_DefinirInteiro(C_E120IPD, "nCodEmp", nCodEmp);
       SQL_DefinirInteiro(C_E120IPD, "nCodFil", nCodFil);
@@ -1300,14 +1306,49 @@ Funcao contarItens();
   SQL_Destruir(C_E120IPD);
 }
 
+Funcao montarExclusoes();
+{
+  @ Enviar E somente para exclusao registrada nesta copia e ainda totalmente aberta. @
+  nIteExc = 0;
+  SQL_Criar(C_E120IPD);
+  SQL_UsarAbrangencia(C_E120IPD, 0);
+  SQL_UsarSQLSenior2(C_E120IPD, 0);
+  SQL_DefinirComando(C_E120IPD, "SELECT IPD.SEQIPD FROM E120IPD IPD \
+    WHERE IPD.CODEMP = :nCodEmp AND IPD.CODFIL = :nCodFil AND IPD.NUMPED = :nNumPed \
+    AND IPD.QTDPED > 0 AND IPD.QTDABE = IPD.QTDPED \
+    AND NOT EXISTS (SELECT 1 FROM USU_T119OCI OCI WHERE OCI.USU_CODEMP = :nCodEmp \
+      AND OCI.USU_CODFIL = :nCodFil AND OCI.USU_NUMORC = :nNumOrc AND OCI.USU_SEQIPD = IPD.SEQIPD) \
+    AND EXISTS (SELECT 1 FROM USU_T119APV A WHERE A.USU_CODEMP = :nCodEmp \
+      AND A.USU_CODFIL = :nCodFil AND A.USU_NUMORC = :nNumOrc AND A.USU_OBSAPV = \
+        'EXCIPD|' || :nNumOrc || '|' || IPD.NUMPED || '|' || IPD.SEQIPD || '|' || \
+        LENGTH(RTRIM(IPD.CODPRO)) || ':' || RTRIM(IPD.CODPRO) || '|' || COALESCE(RTRIM(IPD.CODDER), ' ') || '|') \
+    ORDER BY IPD.SEQIPD");
+  SQL_DefinirInteiro(C_E120IPD, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_E120IPD, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_E120IPD, "nNumOrc", nNumOrc);
+  SQL_DefinirInteiro(C_E120IPD, "nNumPed", nNumPed);
+  SQL_AbrirCursor(C_E120IPD);
+  Enquanto (SQL_EOF(C_E120IPD) = 0)
+  {
+    SQL_RetornarInteiro(C_E120IPD, "SEQIPD", nSeqIpd);
+    wsPed.pedido.produto.CriarLinha();
+    wsPed.pedido.produto.opeExe = "E";
+    wsPed.pedido.produto.seqIpd = nSeqIpd;
+    nIteExc++;
+    SQL_Proximo(C_E120IPD);
+  }
+  SQL_FecharCursor(C_E120IPD);
+  SQL_Destruir(C_E120IPD);
+}
+
 Funcao conferirCopia();
 {
-  /* Nao excluir linhas do pedido por ausencia na copia. */
+  montarExclusoes();
   contarItens();
-  Se (nIteReal <> nIteAlt)
+  Se (nIteReal <> (nIteAlt + nIteExc))
   {
     nValido = 0;
-    aMsg = "Confira itens do pedido ausentes ou divergentes na copia.";
+    aMsg = "Confira itens divergentes, exclusoes sem registro ou saldo ja baixado na copia.";
   }
   Se ((nValido = 1) e (aTemPar = "S"))
   {
@@ -1935,6 +1976,16 @@ Funcao registrarResultado();
       AND USU_NUMORC = :nNumOrc AND USU_NUMPED = :nNumPed",
       nErro, aErro);
     conferirSql();
+    Se (nErroFila = 0)
+    {
+      ExecSQLEx("UPDATE USU_T119OCI SET USU_SITIPD = '5' \
+        WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+        AND USU_NUMORC = :nNumOrc AND EXISTS (SELECT 1 FROM USU_T119OCT \
+          WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+          AND USU_NUMORC = :nNumOrc AND USU_NUMPED = :nNumPed AND USU_SITORC = '5')",
+        nErro, aErro);
+      conferirSql();
+    }
   }
   Se (nTrans = 1)
   {

@@ -328,10 +328,13 @@ Funcao confirmar();
   SQL_Criar(C_USU_T119OCI);
   SQL_UsarAbrangencia(C_USU_T119OCI, 0);
   SQL_UsarSQLSenior2(C_USU_T119OCI, 0);
-  SQL_DefinirComando(C_USU_T119OCI, "SELECT COUNT(*) AS nItens, \
-    COALESCE(MAX(USU_SEQIPD), 0) AS nSeqItem FROM USU_T119OCI \
-    WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
-    AND USU_NUMORC = :nNumOrc");
+  SQL_DefinirComando(C_USU_T119OCI, "SELECT SUM(X.ativo) AS nItens, MAX(X.seq) AS nSeqItem FROM ( \
+    SELECT COUNT(*) AS ativo, COALESCE(MAX(USU_SEQIPD), 0) AS seq FROM USU_T119OCI \
+    WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
+    UNION ALL SELECT 0, COALESCE(MAX(P.SEQIPD), 0) FROM USU_T119OCT O \
+    JOIN E120IPD P ON P.CODEMP = O.USU_CODEMP AND P.CODFIL = O.USU_CODFIL AND P.NUMPED = O.USU_NUMPED \
+    WHERE O.USU_CODEMP = :nCodEmp AND O.USU_CODFIL = :nCodFil \
+    AND O.USU_NUMORC = :nNumOrc AND O.USU_NUMPED > 0) X");
   SQL_DefinirInteiro(C_USU_T119OCI, "nCodEmp", nCodEmp);
   SQL_DefinirInteiro(C_USU_T119OCI, "nCodFil", nCodFil);
   SQL_DefinirInteiro(C_USU_T119OCI, "nNumOrc", nNumOrc);
@@ -386,7 +389,12 @@ Funcao confirmar();
     SQL_RetornarInteiro(C_USU_T119CAR, "USU_SEQPCL", nSeqPcl);
     nItens = nItens + 1;
     nSeqItem = nSeqItem + 1;
-    Se (nItens > 100)
+    Se (nSeqItem > 9999)
+    {
+      nErro = 1;
+      aErro = "Limite de sequencias do pedido atingido.";
+    }
+    Senao Se (nItens > 100)
     {
       nErro = 1;
       aErro = "O limite da simulacao e de 100 itens por orcamento.";
@@ -453,10 +461,10 @@ Funcao incluirItem();
     (USU_CODEMP, USU_CODFIL, USU_NUMORC, USU_SEQIPD, USU_CODPRO, \
      USU_CODDER, USU_CODDEP, USU_TNSPRO, USU_CODTPR, USU_QTDORC, \
      USU_QTDABE, USU_PREUNI, USU_ULTPRE, USU_PEDCLI, USU_SEQPCL, \
-     USU_UNIMED, USU_CPLIPC) \
+     USU_UNIMED, USU_CPLIPC, USU_SITIPD) \
     VALUES (:nCodEmp, :nCodFil, :nNumOrc, :nSeqItem, :aCodPro, ' ', \
       :aCodDep, :aRetTns, :aCodTpr, :nQtdOrc, :nQtdOrc, :nPreUni, \
-      :nUltPre, :aPedCli, :aSeqPcl, :aUniMed, :aCplIpc)", nErro, aErro);
+      :nUltPre, :aPedCli, :aSeqPcl, :aUniMed, :aCplIpc, '1')", nErro, aErro);
   Se (nErro = 0)
   {
     ExecSQLEx("UPDATE USU_T119CAR SET USU_PROSEL = 'F', USU_HASH = ' ', \

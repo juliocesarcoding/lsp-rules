@@ -102,7 +102,7 @@ conferirFila();
 
 /* Aguarda gravacoes nos itens existentes antes da conferencia. Novas
    inclusoes tambem devem obter a trava do cabecalho antes de gravar. */
-ExecSQLEx("UPDATE USU_T119OCI SET USU_QTDORC = USU_QTDORC \
+ExecSQLEx("UPDATE USU_T119OCI SET USU_SITIPD = '4' \
   WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
   AND USU_NUMORC = :nNumOrc", nErro, aErro);
 conferirSql();
@@ -116,6 +116,7 @@ nTrans = 0;
 
 /* Nao salvar novamente a interface depois do commit. */
 AtualizarTabela("USU_T119OCT");
+AtualizarTabela("USU_T119OCI");
 aMsg = "Orcamento liberado para integracao do pedido. Solicitacao na fila.";
 Mensagem(Retorna, aMsg);
 
