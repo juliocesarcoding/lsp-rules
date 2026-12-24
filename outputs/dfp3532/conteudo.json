@@ -1,0 +1,113 @@
+{
+  "processo": "Orçamento e geração de pedidos de venda",
+  "secoes": [
+    {
+      "titulo": "1 – Do orçamento ao pedido",
+      "print": "Tela principal com o número do orçamento, o status, o campo Pedido gerado e as ações disponíveis.",
+      "paragrafos": [
+        "Use a tela Novo Orçamento para negociar com o cliente antes de registrar a venda. Anote o número do orçamento para consultar a proposta durante toda a negociação.",
+        "Simular Pedido calcula os valores e as margens. Você pode ajustar a proposta e repetir a simulação sem gerar um pedido.",
+        "Enviar para fila de pedidos encerra a edição e solicita o processamento. O pedido é gravado quando o sistema processa a solicitação. Consulte o resultado na tela de orçamento."
+      ]
+    },
+    {
+      "titulo": "2 – Início do orçamento",
+      "print": "Cabeçalho com filial, cliente, contrato, pagamento, endereço de entrega e vendedor.",
+      "paragrafos": [
+        "Selecione a filial e pesquise o cliente. Marque Apenas Cart. para limitar a pesquisa aos clientes da sua carteira. Confira o nome do comprador antes de clicar em Novo orçamento.",
+        "Confira o vendedor, o tipo de faturamento e o endereço de entrega. Se a venda usar um contrato, selecione o Cliente Contrato e confira novamente a condição e a forma de pagamento.",
+        "Se o comprador informou uma ordem de compra, registre o número. Marque Reserva Estoque quando a venda exigir reserva. A simulação por si só não reserva os produtos."
+      ]
+    },
+    {
+      "titulo": "3 – Inclusão e conferência de produtos",
+      "print": "Área de inclusão e grade com os produtos, quantidades e preços da proposta.",
+      "paragrafos": [
+        "Em Adic. Produto, informe o produto e a quantidade. Confira a tabela e o preço unitário antes de clicar em Adicionar. Repita a operação para os demais itens.",
+        "Revise a quantidade, o preço negociado e o depósito de cada linha. Confira o número e a sequência da ordem de compra quando o cliente exigir essas informações.",
+        "Para retirar um produto durante a edição, selecione a linha e use a ação de exclusão. Confira a grade antes de simular novamente."
+      ]
+    },
+    {
+      "titulo": "4 – Seleção pelo carrinho",
+      "print": "Carrinho com filtros, produtos selecionados, quantidades e botão Finalizar.",
+      "paragrafos": [
+        "Para incluir vários produtos, abra Carrinho. Use os filtros de pesquisa para localizar, por exemplo, itens em estoque, em promoção ou com compras recentes.",
+        "Marque os produtos desejados e informe as quantidades. Confira os preços por faixa e revise a seleção completa, inclusive os itens marcados em pesquisas anteriores.",
+        "Clique em Finalizar e confira as linhas na tela principal. Finalizar o carrinho transfere os itens para o orçamento. A venda ainda está em negociação."
+      ]
+    },
+    {
+      "titulo": "5 – Venda rápida e leitura de códigos de barras",
+      "print": "Bipagem rápida com a quantidade acumulada de um produto e a ação Finalizar.",
+      "paragrafos": [
+        "Na venda rápida, selecione o cliente e inicie o orçamento. Inclua os produtos manualmente ou abra a bipagem rápida para ler os códigos de barras.",
+        "Ao repetir a leitura de um produto, confira a quantidade acumulada. Para embalagens com várias unidades, verifique quantas unidades a leitura acrescentou.",
+        "Clique em Finalizar para transferir os itens à venda rápida. Confira o pagamento e o frete. Mesmo nessa modalidade, simule antes de enviar para a fila. A observação e os e-mails do cliente são dispensados nessa etapa da venda rápida."
+      ]
+    },
+    {
+      "titulo": "6 – Descontos e parcelas especiais",
+      "print": "Tela Diversos com o desconto e a janela de parcelas especiais, incluindo vencimentos e valores.",
+      "paragrafos": [
+        "Abra Diversos para registrar informações complementares da venda. Para conceder desconto, informe o valor ou use a opção de cálculo por percentual. Confira o desconto distribuído entre os produtos.",
+        "Se o pagamento seguir um acordo específico, clique em Informar Parcelas. Confira o vencimento, a forma de pagamento e o valor de cada parcela. Verifique se a soma corresponde ao total líquido e confirme as parcelas.",
+        "Se o total mudar depois de um ajuste de preço, frete ou desconto, volte às parcelas e confira os valores antes de liberar."
+      ]
+    },
+    {
+      "titulo": "7 – Cotação do frete",
+      "print": "Endereço de entrega e área do frete com transportadora, valor, Cobra Frete e previsão de entrega.",
+      "paragrafos": [
+        "Confirme o endereço e o CEP de destino. Use a ação de cálculo do frete e confira a transportadora, o valor e a previsão de entrega.",
+        "Confira se Cobra Frete está de acordo com a negociação. O valor da cotação representa o custo do transporte. Com a opção N, o cliente não paga esse valor no total do pedido.",
+        "Se mudar o endereço, a transportadora ou os produtos, refaça a cotação e simule novamente para conferir o total atualizado."
+      ]
+    },
+    {
+      "titulo": "8 – Simulação e conferência da proposta",
+      "print": "Resultado da simulação com valores dos itens, total líquido e margem do orçamento.",
+      "paragrafos": [
+        "Salve as alterações e clique em Simular Pedido. Confira os valores dos produtos, o desconto, o frete cobrado, o total líquido e as margens dos itens e do orçamento.",
+        "Se o cliente pedir outra quantidade, ajuste a linha, confira a faixa de preço e recalcule o frete quando necessário. Simule novamente e apresente o total atualizado.",
+        "Enquanto estiver negociando, mantenha o orçamento em edição. Repetir a simulação atualiza a proposta sem criar nem alterar o pedido de venda."
+      ]
+    },
+    {
+      "titulo": "9 – Liberação para a fila de pedidos",
+      "print": "Confirmação do envio e situação do orçamento liberado para a fila.",
+      "paragrafos": [
+        "Quando o cliente confirmar a compra, confira os dados da entrega, o pagamento e o último total simulado. Na venda normal, preencha Observações e confira se o cadastro do cliente contém os e-mails exigidos.",
+        "Clique em Enviar para fila de pedidos. Se aparecer uma mensagem de validação, corrija o dado indicado, salve e repita a simulação antes de tentar novamente.",
+        "A mensagem de inclusão na fila confirma que o sistema recebeu a solicitação. O orçamento fica bloqueado para edição. Aguarde o processamento e consulte o mesmo orçamento para acompanhar o resultado."
+      ]
+    },
+    {
+      "titulo": "10 – Geração e aprovação do pedido",
+      "print": "Orçamento processado com o número do pedido e a ação Aprovação de pedidos.",
+      "paragrafos": [
+        "Ao processar a fila, o sistema cria o pedido da nova venda ou atualiza o pedido vinculado a uma revisão. Em seguida, tenta concluir o fechamento.",
+        "Consulte o orçamento e confira a situação do processamento e o campo Pedido gerado. Se houver um número acompanhado de erro, confira a mensagem antes de considerar a operação concluída.",
+        "O fechamento pode deixar pendências comerciais. Para consultá-las, clique em Aprovação de pedidos e pesquise manualmente pelo número do pedido. Siga o procedimento de aprovação da área responsável."
+      ]
+    },
+    {
+      "titulo": "11 – Nova venda ou revisão de pedido",
+      "print": "Ações Duplicar Orçamento e Revisar Pedido e identificação do pedido vinculado na cópia.",
+      "paragrafos": [
+        "Para aproveitar uma proposta em outra venda, clique em Duplicar Orçamento e informe o número do orçamento de origem. A cópia recebe um novo número e fica sem pedido vinculado. Ao processá-la, o sistema cria outro pedido.",
+        "Para corrigir uma venda existente, clique em Revisar Pedido e informe o número do orçamento vinculado ao pedido. Confira se a cópia mantém o número do pedido que deseja alterar.",
+        "Faça as alterações na cópia, salve, simule e envie para a fila. Na revisão, o pedido original só recebe as alterações quando o sistema processa a solicitação."
+      ]
+    },
+    {
+      "titulo": "12 – Falhas no processamento e cancelamento",
+      "print": "Mensagem de erro no orçamento e ação Cancelar orçamento.",
+      "paragrafos": [
+        "Se a fila indicar erro, leia a mensagem e anote a filial, o número do orçamento e o número do pedido, se houver. Confira se o pedido já existe antes de iniciar outra venda para o mesmo cliente.",
+        "Se já houver pedido ou se o resultado estiver em dúvida, encaminhe os dados e a mensagem à equipe responsável para conferir o processamento. Evite duplicar a venda.",
+        "Quando for necessário encerrar a tentativa com erro, selecione o orçamento liberado, clique em Cancelar orçamento e confirme. Essa ação só se aplica quando a última tentativa falhou. Ela não cancela um pedido já gravado."
+      ]
+    }
+  ]
+}
