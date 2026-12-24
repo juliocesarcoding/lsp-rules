@@ -23,6 +23,7 @@ foreach($tab in 'OCT','OCI','INT','APV'){
   $colunas=[regex]::Match($stmt,'\(([^)]+)\)').Groups[1].Value
   testarComando "CREATE TABLE USU_T119$tab ($colunas)"
   $stmt=$stmt.Replace(':aOrigem',"'INT'").Replace(':aIdeExt',"'X'").Replace(':nNumPed','0').Replace(':nNumOrc','@orc')
+  $stmt=$stmt.Replace(':aUniMed',"'CX'")
   Set-Variable -Name "sql$tab" -Value ($stmt -replace ':\w+','1')
 }
 testarComando "$idx CREATE TABLE teste(n int NOT NULL CHECK(n=1));"
@@ -36,6 +37,7 @@ foreach($falha in 0,1,2,3,4){
 testarComando 'BEGIN'
 foreach($etapa in $etapas){testarComando ($etapa.Replace('@orc','18'))}
 testarComando "COMMIT; INSERT INTO teste SELECT COUNT(*)=1 FROM USU_T119INT WHERE USU_SITINT='NP' AND USU_ORIINT='INT' AND USU_NUMPED=0"
+testarComando "INSERT INTO teste SELECT COUNT(*)=1 FROM USU_T119OCI WHERE USU_NUMORC=18 AND USU_UNIMED='CX' AND USU_UNIVEN='CX'"
 $rejeitou=$false
 try {testarComando ($sqlINT.Replace('@orc','19'))} catch {if($_.Exception.Message -notmatch 'UNIQUE'){throw};$rejeitou=$true}
 if(!$rejeitou){throw 'Duplicacao'}

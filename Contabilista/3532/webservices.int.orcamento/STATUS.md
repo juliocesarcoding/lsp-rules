@@ -1,5 +1,13 @@
 # GravarOrcamento
 
+Unidade de venda. O INSERT de USU_T119OCI agora grava USU_UNIMED e USU_UNIVEN com a unidade de E075PRO validada por conferirPreco, como nas inclusões normal e rápida. Se o simulador não devolver uniVen, a porta conserva o valor enviado para a sequência. O XML não exige um campo novo. testes.ps1 e testes-fila.ps1 passaram, incluindo o INSERT com unidade CX em SQLite. Falta repetir no Senior com a entrada original.
+
+Moeda de reajuste. A porta valida E006PAI.CODMOE antes da inclusão e omite índices e moedas opcionais vazios com suas respectivas cotações. Não exige parâmetro adicional do cliente. testes.ps1 e testes-fila.ps1 passaram. Confirmar no Senior a simulação sem CODMCP informado.
+
+O editor apontou StringConst ao fim do UPDATE da antiga linha 2857. Substituídos os literais ANSI de data por dBaseSim, inicializada com MontaData. Conferidas as 26 referências e a equivalência dos comandos após normalizar as quebras de linha e a data. testes.ps1 e testes-fila.ps1 passaram. Recompilar a porta no Senior para confirmar o diagnóstico.
+
+Revisão de cursores comuns em 23/12/2026. curAnterior e curEntrada usam relacionamentos no WHERE. curIte lê o desconto gravado e curCab usa a coluna da fila na subconsulta. Conferidas 14 consultas de cursores comuns e quatro consultas com JOIN em cursores dinâmicos configurados com SQL_UsarSQLSenior2 em 0. testes.ps1 e testes-fila.ps1 passaram. As duas consultas reescritas também foram executadas em SQLite em memória, com chaves repetidas entre empresas e filiais. Compilação Senior pendente.
+
 Fonte entregue para compilação e homologação em ambiente de testes. Nenhuma chamada real efetuada, nenhum índice instalado e nenhum pedido criado. Consulte [o contrato e o exemplo](CONTRATO.md).
 
 ## Decisões
