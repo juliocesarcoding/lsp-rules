@@ -1061,6 +1061,17 @@ nCodFil = GravarOrcamento.orcamento.codFil;
 nCodCli = GravarOrcamento.orcamento.codCli;
 aIdEntrada = GravarOrcamento.orcamento.idExterno;
 LimpaEspacos(aIdEntrada);
+aOrigem = GravarOrcamento.orcamento.oriInt;
+LimpaEspacos(aOrigem);
+ConverteParaMaiusculo(aOrigem);
+Se (aOrigem = "")
+  aOrigem = "INT";
+TamanhoAlfa(aOrigem, nLen);
+Se ((nLen > 20) ou (aOrigem = "SGI") ou (aOrigem = "VENDA_RAPIDA"))
+{
+  aMsg = "oriInt deve ter ate 20 caracteres e nao pode usar origem reservada da tela.";
+  VaPara EncerrarLinha;
+}
 TamanhoAlfa(aIdEntrada, nLen);
 Se ((nCodEmp <= 0) ou (nCodFil <= 0) ou (nCodEmp <> CodEmp) ou (nCodFil <> CodFil) ou (nCodCli <= 0) ou (nLen < 1) ou (nLen > 20))
 {
@@ -1074,7 +1085,7 @@ curAnterior.SQL "SELECT USU_T119INT.USU_NUMORC, USU_T119INT.USU_SITINT, \
     AND USU_T119OCT.USU_CODFIL = USU_T119INT.USU_CODFIL \
     AND USU_T119OCT.USU_NUMORC = USU_T119INT.USU_NUMORC \
     AND USU_T119INT.USU_CODEMP = :nCodEmp AND USU_T119INT.USU_CODFIL = :nCodFil \
-    AND USU_T119INT.USU_ORIINT = 'INT' AND USU_T119INT.USU_IDEEXT = :aIdEntrada";
+    AND USU_T119INT.USU_ORIINT = :aOrigem AND USU_T119INT.USU_IDEEXT = :aIdEntrada";
 curAnterior.AbrirCursor();
 Se (curAnterior.Achou)
 {
@@ -3934,7 +3945,6 @@ ExecSQLEx("UPDATE USU_T119OCI SET USU_SITIPD='4' WHERE USU_CODEMP=:nCodEmp \
 
   /* Fila vazia conferida sob a trava: primeira solicitacao da chave. */
   nSeqInt = 1;
-  aOrigem = "INT";
   aIdeExt = aIdEntrada;
   dDatGer = DatSis;
   nHorGer = HorSis;

@@ -5,7 +5,7 @@
   A chamada GRAVA um orcamento e a fila NP. Isolar o consumidor da fila
   antes do teste se nao quiser gerar o pedido. Nao envolver em rollback.
   Ver CONTRATO.md e conferir o indice de idempotencia antes de testar.
-  Repetir o mesmo idExterno para consultar o resultado apos timeout.
+  Repetir o mesmo par oriInt e idExterno para consultar o resultado apos timeout.
   Mudar o ID apenas para uma nova inclusao, nunca para repetir a anterior.
 */
 Definir interno.com.senior.cwb.int.orcamento.GravarOrcamento wsTeste;
@@ -52,6 +52,7 @@ Se ((nClienteTeste <= 0) ou (nRepresentanteTeste <= 0) ou (nTransportadoraTeste 
 
 wsTeste.orcamento.CriarLinha();
 wsTeste.orcamento.idExterno = aIdTeste;
+wsTeste.orcamento.oriInt = "MAGENTO";
 wsTeste.orcamento.codEmp = nEmpresaTeste;
 wsTeste.orcamento.codFil = nFilialTeste;
 wsTeste.orcamento.codCli = nClienteTeste;

@@ -1,5 +1,7 @@
 # GravarOrcamento
 
+26/12/2026. oriInt por orçamento, com padrão INT e bloqueio de SGI e VENDA_RAPIDA. Consulta e índice por empresa, filial, origem e ID externo. testes.ps1 e testes-fila.ps1 passaram com IDs iguais em INT, MAGENTO e WEBCONTA. Pendentes cadastro de oriInt Alfa 20 na entrada, instalação do novo índice e homologação no Senior.
+
 Unidade de venda. O INSERT de USU_T119OCI agora grava USU_UNIMED e USU_UNIVEN com a unidade de E075PRO validada por conferirPreco, como nas inclusões normal e rápida. Se o simulador não devolver uniVen, a porta conserva o valor enviado para a sequência. O XML não exige um campo novo. testes.ps1 e testes-fila.ps1 passaram, incluindo o INSERT com unidade CX em SQLite. Falta repetir no Senior com a entrada original.
 
 Moeda de reajuste. A porta valida E006PAI.CODMOE antes da inclusão e omite índices e moedas opcionais vazios com suas respectivas cotações. Não exige parâmetro adicional do cliente. testes.ps1 e testes-fila.ps1 passaram. Confirmar no Senior a simulação sem CODMCP informado.
@@ -12,7 +14,7 @@ Fonte entregue para compilação e homologação em ambiente de testes. Nenhuma 
 
 ## Decisões
 
-- [GravarOrcamento](webservices.int.orcamento.GravarOrcamento.lsp) aceita vários cabeçalhos e produtos aninhados. Chave externa obrigatória. A origem INT segue o caminho comercial padrão do consumidor v3. Não confirma automaticamente como venda rápida.
+- [GravarOrcamento](webservices.int.orcamento.GravarOrcamento.lsp) aceita vários cabeçalhos e produtos aninhados. Chave externa obrigatória. Cada origem externa segue o caminho comercial padrão do consumidor v3. Não confirma automaticamente como venda rápida.
 - A persistência do cabeçalho, produtos, retorno do SimularPedidos_2, parcelas automáticas, memória da margem, histórico e fila compartilha a transação de cada orçamento. A lógica da margem foi incorporada para ler os valores ainda não confirmados, sem depender de uma segunda conexão. Os erros tratados desfazem a linha inteira. A sequence pode avançar sem gerar registro.
 - Valida preço por faixa e contrato, acúmulo de produtos, saldo, transação fiscal, pagamento, rota e critérios de liberação v3. O chamador informa o frete já negociado, a transportadora, o tipo de faturamento e eventual cliente de contrato. Não há fluxo de cotação externa, parcelas manuais, edição de pedido ou interface. A observação e os contatos obrigatórios apenas na tela não bloqueiam esta porta.
 - Usado o mapa do projeto conferido contra sapiens.tbs. A estrutura das tabelas não garante a assinatura do simulador ou a compilação da porta.

@@ -41,5 +41,12 @@ testarComando "INSERT INTO teste SELECT COUNT(*)=1 FROM USU_T119OCI WHERE USU_NU
 $rejeitou=$false
 try {testarComando ($sqlINT.Replace('@orc','19'))} catch {if($_.Exception.Message -notmatch 'UNIQUE'){throw};$rejeitou=$true}
 if(!$rejeitou){throw 'Duplicacao'}
+foreach($origem in 'MAGENTO','WEBCONTA'){
+  $entrada=$sqlINT.Replace('@orc','20').Replace("'INT'","'$origem'")
+  testarComando $entrada
+  $rejeitou=$false
+  try {testarComando $entrada} catch {if($_.Exception.Message -notmatch 'UNIQUE'){throw};$rejeitou=$true}
+  if(!$rejeitou){throw "Duplicacao em $origem"}
+}
 'OK - quatro INSERTs extraidos da porta, cinco reversoes, NP e indice exclusivo'
 } finally {[void][OrcTeste.Base]::sqlite3_close($db)}

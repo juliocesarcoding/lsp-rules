@@ -41,7 +41,7 @@ SQL_Destruir(C_USU_T119OCT);
 SQL_Criar(C_USU_T119INT);
 SQL_UsarAbrangencia(C_USU_T119INT, 0);
 SQL_UsarSQLSenior2(C_USU_T119INT, 0);
-SQL_DefinirComando(C_USU_T119INT, "SELECT USU_SITINT FROM USU_T119INT \
+SQL_DefinirComando(C_USU_T119INT, "SELECT USU_SEQINT, USU_SITINT FROM USU_T119INT \
   WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
   AND USU_NUMORC = :nNumOrc ORDER BY USU_SEQINT DESC FOR UPDATE");
 SQL_DefinirInteiro(C_USU_T119INT, "nCodEmp", nCodEmp);
@@ -51,6 +51,7 @@ SQL_AbrirCursor(C_USU_T119INT);
 aSitInt = "";
 Se (SQL_EOF(C_USU_T119INT) = 0)
 {
+  SQL_RetornarInteiro(C_USU_T119INT, "USU_SEQINT", nSeqInt);
   SQL_RetornarAlfa(C_USU_T119INT, "USU_SITINT", aSitInt);
 }
 SQL_FecharCursor(C_USU_T119INT);
@@ -72,6 +73,15 @@ Se (nErro <> 0)
 ExecSQLEx("UPDATE USU_T119OCI SET USU_SITIPD = '6' \
   WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
   AND USU_NUMORC = :nNumOrc", nErro, aErro);
+Se (nErro <> 0)
+{
+  DesfazerTransacao();
+  Mensagem(Erro, aErro);
+}
+ExecSQLEx("UPDATE USU_T119INT SET USU_SITINT = 'IG' \
+  WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+  AND USU_NUMORC = :nNumOrc AND USU_SEQINT = :nSeqInt \
+  AND USU_SITINT = 'ER'", nErro, aErro);
 Se (nErro <> 0)
 {
   DesfazerTransacao();
