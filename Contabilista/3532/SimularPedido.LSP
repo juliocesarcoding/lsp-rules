@@ -17,6 +17,7 @@ Definir Alfa aChvMar;
 Definir Alfa aErroMar;
 Definir interno.com.senior.g5.co.mcm.ven.pedidos.SimularPedidos_2 wsSim;
 /* Variaveis originais por item, indexadas de 1 a 100 (somente em memoria). */
+
 Definir Tabela itensOriginais[100] =
 {
   Numero nItemSeqIpd;
@@ -899,7 +900,7 @@ curCab.SQL "SELECT USU_CODEMP, USU_CODFIL, USU_CODCLI, USU_TIPPED, USU_TNSPRO, U
                 AND USU_NUMORC = :nNumOrc)";
 curIte.SQL "SELECT USU_SEQIPD, USU_CODPRO, USU_CODDER, USU_TNSPRO, USU_CODDEP, USU_CODTPR, \
                 USU_QTDORC, USU_PREUNI, USU_PEDCLI, USU_SEQPCL, USU_CPLIPC, USU_DATENT, \
-                USU_PERDSC, COALESCE(USU_VLRDSC, 0) AS USU_VLRDSC, \
+                USU_PERDSC, USU_VLRDSC, \
                 USU_PEROFE, USU_PERACR, \
                 USU_NCTLCL, USU_NRECLI, USU_QTDCAN, USU_PREBRU, USU_PREFIX, \
                 USU_UNIVEN, USU_QTDVEN, USU_PREVEN, USU_PERCOM, USU_PERIPI, \

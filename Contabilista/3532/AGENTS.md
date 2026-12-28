@@ -2,6 +2,8 @@
 
 ## Acompanhamento do chamado 3532
 
+28/12/2026. Item 5.5 reaberto. webservices.orcamento.simularPedidoOrcamento.lsp recebe CodEmp, CodFil e NumOrc numéricos. A ação tela-acao-simularPedidoWS.lsp salva antes da chamada síncrona e atualiza OCT e OCI quando statusRetorno for 1 (sucesso) ou 2 (simulação gravada com falha na margem). Zero indica falha antes da confirmação. mensagemRetorno é alfa. Preservado SimularPedido.LSP. Conferência estática local. Homologar visibilidade dos dados entre transações, acesso por empresa e filial, chamadas internas SimularPedidos_2 e calculaMargemOrcamento, retorno de erros e tempo de abertura.
+
 Venda rápida, 23/12/2026. Julio relatou "Informe a moeda de reajuste do pedido". SimularPedido.LSP valida a moeda do preço no cabeçalho antes do envio. Quando vazios, omite CODMCP e dados de cotação no cabeçalho e item, CODFCR e sua data no cabeçalho e CODMOE com sua cotação no item. Não copiar CODMOE para CODMCP. Hipótese de envio vazio ainda pendente de confirmação na instalação.
 
 23/12/2026. Julio relatou erro ao enviar qtdVen zero. Na montagem da entrada de SimularPedido.LSP, controlar opcionais por valor a cada linha. QtdPed vem de USU_QTDORC. Só atribuir qtdVen e preVen quando positivos. Preservar os zeros explícitos do frete do cabeçalho e do desconto. Com percentual, omitir vlrDsc. CodStr continua sendo enviado mesmo vazio. A contagem de campos é de mapeamentos possíveis. Homologar duas linhas consecutivas, a primeira com qtdVen positiva e a segunda vazia, conferindo a requisição real.

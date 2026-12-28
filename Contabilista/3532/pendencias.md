@@ -1,6 +1,6 @@
 # Chamado 3532 · Orçamento e pedidos
 
-**22 pendências** · Atualizado em 22/12/2026
+**23 pendências** · Atualizado em 28/12/2026
 
 | Área                                  | Em aberto | Itens pendentes                   |
 | ------------------------------------- | --------: | --------------------------------- |
@@ -8,7 +8,7 @@
 | 2. Orçamento                          |         2 | 2.1, 2.8                          |
 | 3. Orçamento rápido                   |         1 | 3.5                               |
 | 4. Frete e transportadoras            |         3 | 4.3, 4.4, 4.5                     |
-| 5. Webservices                        |         0 | Concluída                         |
+| 5. Webservices                        |         1 | 5.5                               |
 | 6. Integração e manutenção de pedidos |         4 | 6.3, 6.4, 6.5, 6.9                |
 | 7. Magento                            |         7 | 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7 |
 | 8. Aprovações                         |         0 | Concluída                         |
@@ -30,6 +30,10 @@
 - [ ] **4.3** Confirmar tela de exclusão de transportadoras.
 - [ ] **4.4** Conferir retirada dos códigos fixos de transportadoras das regras.
 - [ ] **4.5** Homologar novo orçamento do cliente 365581 com transportadora 143 e frete zero. Antes de calcular frete, conferir a linha em USU_TCOTFRE2 e salvar o cabeçalho sem erro de referência. Conferir também frete fixo positivo e recotação.
+
+### 5. Webservices
+
+- [ ] **5.5** Cadastrar e compilar simularPedidoOrcamento e a ação curta. Homologar nas duas telas, verificar a leitura após salvar, o rollback e a falha de margem após gravação. Medir a abertura antes e depois.
 
 ### 6. Integração e manutenção de pedidos
 
@@ -109,10 +113,11 @@ Use dois clientes contrato com condições e formas de pagamento diferentes na E
 | Item | Decisão                                                                              |
 | ---- | ------------------------------------------------------------------------------------ |
 | 5.1  | Dispensado o webservice de equiparação.                                              |
-| 5.5  | Mantida a simulação na SGI, sem serviço separado.                                    |
 | 6.2  | Dispensada a equiparação com prevalência do pedido. A validação 6.3 segue em aberto. |
 
 ## Histórico de decisões e homologações
+
+- **28/12/2026** · 5.5 reaberto a pedido de Julio. Criados os fontes do serviço e da ação SGI para reduzir o código incorporado na interface. Publicação e medição pendentes.
 
 - **22/12/2026** · 2.8 parcialmente homologado. Julio confirmou que Finalizar fechou o formulário sem erro e os itens apareceram no orçamento. A causa da falha anterior não foi isolada.
 
