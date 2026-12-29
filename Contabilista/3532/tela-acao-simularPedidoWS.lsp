@@ -49,3 +49,12 @@ Se (wsOrc.statusRetorno <> 1)
   }
   Mensagem(Erro, aMsgOrc);
 }
+Senao
+{
+  /* O servico retorna o aviso no lugar da mensagem padrao de sucesso. */
+  LimpaEspacos(aMsgOrc);
+  Se ((aMsgOrc <> "") e (aMsgOrc <> "Simulacao e margem gravadas."))
+  {
+    Mensagem(Retorna, aMsgOrc);
+  }
+}

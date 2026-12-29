@@ -3,12 +3,22 @@
   Porta interna com.senior.cwb.orcamento.simularPedidoOrcamento
   Entrada numerica obrigatoria: CodEmp, CodFil, NumOrc (orcamento salvo).
   Saida: statusRetorno numerico e mensagemRetorno alfa.
+  Com status 1, mensagemRetorno traz o aviso VEN quando houver risco.
+  A porta nao recebe a origem da venda. A aprovacao ocorre no pedido.
   0 = nao gravado, 1 = gravado com margem, 2 = gravado sem confirmar margem.
   Executar no contexto autorizado da empresa e filial do usuario da SGI.
 */
 Definir interno.com.senior.cwb.orcamento.calculaMargemOrcamento wsMar;
 Definir Funcao invalidarMargem();
 Definir Funcao calcularMargemOrc();
+Definir Funcao avisarVen();
+Definir Alfa C_USU_T119OCT;
+Definir Alfa C_USU_T119OCI;
+Definir Alfa aAvisoVen;
+Definir Alfa aTnsVen;
+Definir Alfa aAutoVen;
+Definir Alfa aProVen;
+Definir Alfa aQtdVenMin;
 Definir Data dBaseSim;
 Definir Alfa aRetSim;
 Definir Numero nStatusSim;
@@ -3064,11 +3074,105 @@ Se (aRetSim = "")
     {
       nStatusSim = 1;
       aRetSim = "Simulacao e margem gravadas.";
+      avisarVen();
     }
   }
 }
 simularPedidoOrcamento.statusRetorno = nStatusSim;
 simularPedidoOrcamento.mensagemRetorno = aRetSim;
+
+Funcao avisarVen();
+{
+  aAvisoVen = "";
+  SQL_Criar(C_USU_T119OCT);
+  SQL_UsarAbrangencia(C_USU_T119OCT, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
+  SQL_DefinirComando(C_USU_T119OCT, "SELECT OCT.USU_TNSPRO, OCT.USU_MARABS, \
+    REP.USU_MARMIN, TNS.USU_LIBVEN FROM USU_T119OCT OCT \
+    LEFT JOIN E090REP REP ON REP.CODREP = OCT.USU_CODREP \
+    LEFT JOIN E001TNS TNS ON TNS.CODEMP = OCT.USU_CODEMP \
+    AND TNS.CODTNS = OCT.USU_TNSPRO \
+    WHERE OCT.USU_CODEMP = :nCodEmp AND OCT.USU_CODFIL = :nCodFil \
+    AND OCT.USU_NUMORC = :nNumOrc");
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_USU_T119OCT);
+  Se (SQL_EOF(C_USU_T119OCT) = 0)
+  {
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_TNSPRO", aTnsVen);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_LIBVEN", aAutoVen);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_MARABS", nAbsVen);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_MARMIN", nMinVen);
+  }
+  SQL_FecharCursor(C_USU_T119OCT);
+  SQL_Destruir(C_USU_T119OCT);
+  LimpaEspacos(aTnsVen);
+  LimpaEspacos(aAutoVen);
+
+  Se (nAbsVen < 0)
+  {
+    aAvisoVen = "A margem absoluta esta negativa. ";
+  }
+  Senao Se (nAbsVen < nMinVen)
+  {
+    aAvisoVen = "A margem esta abaixo do minimo do representante. ";
+  }
+  Se ((aTnsVen = "90113") ou (aTnsVen = "90114") ou (aTnsVen = "BRINDE"))
+  {
+    aAvisoVen = aAvisoVen + "Transacao de bonificacao, doacao ou brinde. ";
+  }
+
+  /* VEN 201 so se aplica com os dois minimos positivos. */
+  Se (nMinVen > 0)
+  {
+    SQL_Criar(C_USU_T119OCI);
+    SQL_UsarAbrangencia(C_USU_T119OCI, 0);
+    SQL_UsarSQLSenior2(C_USU_T119OCI, 0);
+    SQL_DefinirComando(C_USU_T119OCI, "SELECT OCI.USU_CODPRO \
+      FROM USU_T119OCI OCI INNER JOIN E075PRO PRO \
+      ON PRO.CODEMP = OCI.USU_CODEMP AND PRO.CODPRO = OCI.USU_CODPRO \
+      WHERE OCI.USU_CODEMP = :nCodEmp AND OCI.USU_CODFIL = :nCodFil \
+      AND OCI.USU_NUMORC = :nNumOrc AND PRO.USU_MCCMIN > 0 \
+      AND OCI.USU_PERMAR < PRO.USU_MCCMIN ORDER BY OCI.USU_SEQIPD");
+    SQL_DefinirInteiro(C_USU_T119OCI, "nCodEmp", nCodEmp);
+    SQL_DefinirInteiro(C_USU_T119OCI, "nCodFil", nCodFil);
+    SQL_DefinirInteiro(C_USU_T119OCI, "nNumOrc", nNumOrc);
+    SQL_AbrirCursor(C_USU_T119OCI);
+    nQtdVenMin = 0;
+    Enquanto (SQL_EOF(C_USU_T119OCI) = 0)
+    {
+      Se (nQtdVenMin = 0)
+      {
+        SQL_RetornarAlfa(C_USU_T119OCI, "USU_CODPRO", aProVen);
+        LimpaEspacos(aProVen);
+      }
+      nQtdVenMin = nQtdVenMin + 1;
+      SQL_Proximo(C_USU_T119OCI);
+    }
+    SQL_FecharCursor(C_USU_T119OCI);
+    SQL_Destruir(C_USU_T119OCI);
+    Se (nQtdVenMin > 0)
+    {
+      IntParaAlfa(nQtdVenMin, aQtdVenMin);
+      aAvisoVen = aAvisoVen + "Itens abaixo da margem minima: " +
+        aQtdVenMin + " (primeiro produto: " + aProVen + "). ";
+    }
+  }
+  Se (aAvisoVen <> "")
+  {
+    Se (aAutoVen = "S")
+    {
+      aAvisoVen = aAvisoVen + "Ha previsao de liberacao automatica de VEN.";
+    }
+    Senao
+    {
+      aAvisoVen = aAvisoVen + "Pode exigir aprovacao de Vendas " +
+        "fora da venda rapida.";
+    }
+    aRetSim = aAvisoVen;
+  }
+}
 
 Funcao invalidarMargem();
 {

@@ -1,6 +1,6 @@
 /*
   Chamado: 3532
-  Alteracao: 21/12/2026
+  Alteracao: 28/12/2026
   Contexto: acao SGI LiberarOrcamento, inclusao ou alteracao pela copia.
   Vincular ao cabecalho USU_T119OCT, fora de inclusao/alteracao pendente.
   Salvar e simular antes de executar. Esta acao libera dados persistidos;
@@ -12,6 +12,16 @@
   Todos os escritores devem respeitar a trava e o estado do cabecalho.
   Compilacao, vinculo na tela e homologacao pendentes no Senior.
 */
+/* 3532 - 28/12/2026. Aviso comercial SGI, sem decidir aprovacao. */
+Definir Funcao avisarVen();
+Definir Alfa C_USU_T119OCT;
+Definir Alfa C_USU_T119OCI;
+Definir Alfa aAvisoVen;
+Definir Alfa aTnsVen;
+Definir Alfa aAutoVen;
+Definir Alfa aProVen;
+Definir Alfa aQtdVenMin;
+Definir Funcao enviarFila();
 Definir Funcao buscarCabecalho();
 Definir Funcao validarCabecalho();
 Definir Funcao validarCliente();
@@ -89,36 +99,140 @@ buscarCabecalho();
 validarCabecalho();
 conferirFila();
 
-IniciarTransacao();
-nTrans = 1;
-/* Serializa duas liberacoes pela chave completa do cabecalho. */
-ExecSQLEx("UPDATE USU_T119OCT SET USU_ORCBLO = USU_ORCBLO \
-  WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
-  AND USU_NUMORC = :nNumOrc", nErro, aErro);
-conferirSql();
-buscarCabecalho();
-validarCabecalho();
-conferirFila();
+/* Sem alerta, segue normalmente. So Sim confirma um alerta. */
+nRespVen = 0;
+avisarVen();
+Se (nRespVen = 0)
+{
+  enviarFila();
+}
 
-/* Aguarda gravacoes nos itens existentes antes da conferencia. Novas
-   inclusoes tambem devem obter a trava do cabecalho antes de gravar. */
-ExecSQLEx("UPDATE USU_T119OCI SET USU_SITIPD = '4' \
-  WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
-  AND USU_NUMORC = :nNumOrc", nErro, aErro);
-conferirSql();
-validarCliente();
-validarItens();
-validarParcelas();
-validarRota();
-gravarLiberacao();
-FinalizarTransacao();
-nTrans = 0;
+Funcao avisarVen();
+{
+  aAvisoVen = "";
+  SQL_Criar(C_USU_T119OCT);
+  SQL_UsarAbrangencia(C_USU_T119OCT, 0);
+  SQL_UsarSQLSenior2(C_USU_T119OCT, 0);
+  SQL_DefinirComando(C_USU_T119OCT, "SELECT OCT.USU_TNSPRO, OCT.USU_MARABS, \
+    REP.USU_MARMIN, TNS.USU_LIBVEN FROM USU_T119OCT OCT \
+    LEFT JOIN E090REP REP ON REP.CODREP = OCT.USU_CODREP \
+    LEFT JOIN E001TNS TNS ON TNS.CODEMP = OCT.USU_CODEMP \
+    AND TNS.CODTNS = OCT.USU_TNSPRO \
+    WHERE OCT.USU_CODEMP = :nCodEmp AND OCT.USU_CODFIL = :nCodFil \
+    AND OCT.USU_NUMORC = :nNumOrc");
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodEmp", nCodEmp);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nCodFil", nCodFil);
+  SQL_DefinirInteiro(C_USU_T119OCT, "nNumOrc", nNumOrc);
+  SQL_AbrirCursor(C_USU_T119OCT);
+  Se (SQL_EOF(C_USU_T119OCT) = 0)
+  {
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_TNSPRO", aTnsVen);
+    SQL_RetornarAlfa(C_USU_T119OCT, "USU_LIBVEN", aAutoVen);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_MARABS", nAbsVen);
+    SQL_RetornarFlutuante(C_USU_T119OCT, "USU_MARMIN", nMinVen);
+  }
+  SQL_FecharCursor(C_USU_T119OCT);
+  SQL_Destruir(C_USU_T119OCT);
+  LimpaEspacos(aTnsVen);
+  LimpaEspacos(aAutoVen);
 
-/* Nao salvar novamente a interface depois do commit. */
-AtualizarTabela("USU_T119OCT");
-AtualizarTabela("USU_T119OCI");
-aMsg = "Orcamento liberado para integracao do pedido. Solicitacao na fila.";
-Mensagem(Retorna, aMsg);
+  Se (nAbsVen < 0)
+  {
+    aAvisoVen = "A margem absoluta esta negativa. ";
+  }
+  Senao Se (nAbsVen < nMinVen)
+  {
+    aAvisoVen = "A margem esta abaixo do minimo do representante. ";
+  }
+  Se ((aTnsVen = "90113") ou (aTnsVen = "90114") ou (aTnsVen = "BRINDE"))
+  {
+    aAvisoVen = aAvisoVen + "Transacao de bonificacao, doacao ou brinde. ";
+  }
+
+  /* VEN 201 so se aplica com os dois minimos positivos. */
+  Se (nMinVen > 0)
+  {
+    SQL_Criar(C_USU_T119OCI);
+    SQL_UsarAbrangencia(C_USU_T119OCI, 0);
+    SQL_UsarSQLSenior2(C_USU_T119OCI, 0);
+    SQL_DefinirComando(C_USU_T119OCI, "SELECT OCI.USU_CODPRO \
+      FROM USU_T119OCI OCI INNER JOIN E075PRO PRO \
+      ON PRO.CODEMP = OCI.USU_CODEMP AND PRO.CODPRO = OCI.USU_CODPRO \
+      WHERE OCI.USU_CODEMP = :nCodEmp AND OCI.USU_CODFIL = :nCodFil \
+      AND OCI.USU_NUMORC = :nNumOrc AND PRO.USU_MCCMIN > 0 \
+      AND OCI.USU_PERMAR < PRO.USU_MCCMIN ORDER BY OCI.USU_SEQIPD");
+    SQL_DefinirInteiro(C_USU_T119OCI, "nCodEmp", nCodEmp);
+    SQL_DefinirInteiro(C_USU_T119OCI, "nCodFil", nCodFil);
+    SQL_DefinirInteiro(C_USU_T119OCI, "nNumOrc", nNumOrc);
+    SQL_AbrirCursor(C_USU_T119OCI);
+    nQtdVenMin = 0;
+    Enquanto (SQL_EOF(C_USU_T119OCI) = 0)
+    {
+      Se (nQtdVenMin = 0)
+      {
+        SQL_RetornarAlfa(C_USU_T119OCI, "USU_CODPRO", aProVen);
+        LimpaEspacos(aProVen);
+      }
+      nQtdVenMin = nQtdVenMin + 1;
+      SQL_Proximo(C_USU_T119OCI);
+    }
+    SQL_FecharCursor(C_USU_T119OCI);
+    SQL_Destruir(C_USU_T119OCI);
+    Se (nQtdVenMin > 0)
+    {
+      IntParaAlfa(nQtdVenMin, aQtdVenMin);
+      aAvisoVen = aAvisoVen + "Itens abaixo da margem minima: " +
+        aQtdVenMin + " (primeiro produto: " + aProVen + "). ";
+    }
+  }
+  Se (aAvisoVen <> "")
+  {
+    Se ((isVendaRapida = 1) ou (aAutoVen = "S"))
+    {
+      aAvisoVen = aAvisoVen + "Ha previsao de liberacao automatica de VEN. ";
+    }
+    Senao
+    {
+      aAvisoVen = aAvisoVen + "O pedido pode exigir aprovacao de Vendas. ";
+    }
+    aAvisoVen = aAvisoVen + "Deseja enviar para a fila? [&Sim,&Nao]";
+    nRespVen = Mensagem(Retorna, aAvisoVen);
+  }
+}
+
+Funcao enviarFila();
+{
+  IniciarTransacao();
+  nTrans = 1;
+  /* Serializa duas liberacoes pela chave completa do cabecalho. */
+  ExecSQLEx("UPDATE USU_T119OCT SET USU_ORCBLO = USU_ORCBLO \
+    WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+    AND USU_NUMORC = :nNumOrc", nErro, aErro);
+  conferirSql();
+  buscarCabecalho();
+  validarCabecalho();
+  conferirFila();
+
+  /* Aguarda gravacoes nos itens existentes antes da conferencia. Novas
+     inclusoes tambem devem obter a trava do cabecalho antes de gravar. */
+  ExecSQLEx("UPDATE USU_T119OCI SET USU_SITIPD = '4' \
+    WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil \
+    AND USU_NUMORC = :nNumOrc", nErro, aErro);
+  conferirSql();
+  validarCliente();
+  validarItens();
+  validarParcelas();
+  validarRota();
+  gravarLiberacao();
+  FinalizarTransacao();
+  nTrans = 0;
+
+  /* Nao salvar novamente a interface depois do commit. */
+  AtualizarTabela("USU_T119OCT");
+  AtualizarTabela("USU_T119OCI");
+  aMsg = "Orcamento liberado para integracao do pedido. Solicitacao na fila.";
+  Mensagem(Retorna, aMsg);
+}
 
 Funcao buscarCabecalho();
 {
