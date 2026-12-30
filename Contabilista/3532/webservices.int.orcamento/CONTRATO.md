@@ -9,7 +9,7 @@ Cadastrar uma porta síncrona no editor Senior com o fonte webservices.int.orcam
 | Campo | Tipo | Regra |
 |---|---|---|
 | oriInt | Alfa 20 | Origem externa, por exemplo MAGENTO ou WEBCONTA. Em branco assume INT. SGI e VENDA_RAPIDA são reservadas. |
-| idExterno | Alfa 20 | Obrigatório e imutável por empresa, filial e origem |
+| idExterno | Alfa 20 | Obrigatório e imutável por empresa, filial e origem. MAGENTO exige apenas dígitos e valor de 1 a 9999999999 para USU_T119OCT.USU_IDMAGENTO. Nas demais origens, grava o texto em USU_T119OCT.USU_PEDINT. |
 | codEmp, codFil, codCli, codRep, codTra | Inteiro | Positivos. Empresa e filial da sessão |
 | seqEnt, cliCon | Inteiro | Opcionais, zero indica endereço padrão e ausência de contrato |
 | tipFat | Alfa | Padrão N. Informar o tipo comercial da operação |
@@ -37,7 +37,7 @@ A porta converte oriInt para maiúsculas. Reenvie sempre a mesma origem e o mesm
 Os códigos são ilustrativos. A serialização é a do cliente gerado pelo Senior.
 
 ```json
-{"orcamento":[{"oriInt":"MAGENTO","idExterno":"LOJA-753","codEmp":1,"codFil":1,"codCli":100,"codRep":12,"codTra":1,"somFre":"S","vlrFrd":18.5,"produto":[{"codPro":"A","qtdPed":3,"codStr":"060"},{"codPro":"B","qtdPed":1,"perDsc":2}]}]}
+{"orcamento":[{"oriInt":"MAGENTO","idExterno":"753","codEmp":1,"codFil":1,"codCli":100,"codRep":12,"codTra":1,"somFre":"S","vlrFrd":18.5,"produto":[{"codPro":"A","qtdPed":3,"codStr":"060"},{"codPro":"B","qtdPed":1,"perDsc":2}]}]}
 ```
 
 A porta cria novos orçamentos com parcelas automáticas. Não recebe chaves internas, liberação manual, pedidos existentes, alterações, duplicações ou aprovações. Não solicita cotação a uma transportadora externa. O chamador informa o frete acordado. O fluxo usa o cálculo fiscal do ERP, o custo e a memória de margem locais. Não há tela, foco, pergunta ou comunicação com clientes.

@@ -41,7 +41,7 @@ nNumPed = 0;
 Se (USU_T119OCT_USU_NUMPED > 0)
   nNumPed = USU_T119OCT_USU_NUMPED;
 
-IntParaAlfa(nNumOrc, aNumOrc);
+IntParaAlfa(nNumOrc, aNumOrc);                                
 IntParaAlfa(nSeqIpd, aSeqIpd);
 DecimalParaAlfa(nQtdOrc, aQtdOrc);
 aPergunta = "Orçamento " + aNumOrc + ". Item selecionado " + aSeqIpd +
@@ -103,8 +103,7 @@ Se ((nResposta = 1) ou (nResposta = 2))
                WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc \
                  AND (:nResposta = 2 OR (USU_SEQIPD = :nSeqIpd AND USU_CODPRO = :aCodPro \
                  AND USU_QTDORC = :nQtdOrc AND USU_PREUNI = :nPreUni)) \
-                 AND (USU_SITIPD = '1' OR USU_SITIPD IS NULL OR USU_SITIPD = ' ') \
-                 AND (USU_QTDVEN IS NULL OR USU_QTDVEN = 0) \
+                 AND (USU_SITIPD = '1' OR USU_SITIPD IS NULL OR USU_SITIPD = ' ') 
                  AND (USU_QTDCAN IS NULL OR USU_QTDCAN = 0) \
                  AND (:nNumPed = 0 OR NOT EXISTS (SELECT 1 FROM E120IPD IPD \
                    WHERE IPD.CODEMP = :nCodEmp AND IPD.CODFIL = :nCodFil AND IPD.NUMPED = :nNumPed \

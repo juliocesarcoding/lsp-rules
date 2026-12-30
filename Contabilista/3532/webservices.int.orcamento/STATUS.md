@@ -1,5 +1,15 @@
 # GravarOrcamento
 
+29/12/2026. Novos orçamentos MAGENTO recebem idExterno numérico positivo em USU_IDMAGENTO. As demais origens recebem o texto em USU_PEDINT. A fila conserva o identificador textual e o reenvio reconhecido mantém os dados anteriores. Atualizados contrato e exemplo LSP. Os XMLs históricos com prefixo R3532 exigem IDs numéricos para novas inclusões MAGENTO. testes.ps1 e testes-fila.ps1 passaram. Validar no Senior lote misto, zeros à esquerda, limite numérico e envio ao pedido, pois o gerador 3 atual não mapeia USU_PEDINT explicitamente.
+
+29/12/2026. Retornos do Senior fornecidos por Julio, arquivos 04-retorno.xml a 09-retorno.xml na pasta respostas. Os seis lotes retornaram statusRetorno 1. As 19 linhas contêm seis inclusões (04 a 09, orçamentos 180 a 185) e 13 reconhecimentos de solicitações existentes, incluindo 02, 03A e 03B (177, 178 e 179). Cada ID manteve número e líquido nas repetições. O 09 retornou cinco linhas embora o XML de entrada preparado contenha uma. Conferir se a grade acumula linhas ao importar. Conferir no ERP a composição do líquido de 12,92 no 06 e as margens por sequência. Não houve acesso ao banco nem nova execução.
+
+29/12/2026. Após erro de importação do parâmetro #text, os 24 XMLs foram regravados em linha única, sem indentação, no formato ISO-8859-1 do piloto. Conferidos o conteúdo do ZIP e a equivalência do XML 01 ao piloto após ajustar ID e limpar credenciais. Importação no Senior pendente.
+
+29/12/2026. Pasta e ZIP cenarios-gravar-orcamento com 24 entradas derivadas de TESTE-ORCAMENTO_2.xml, sem credenciais, roteiro e consulta de leitura. Conferidos XML, quantidades de itens e conteúdo do pacote. testes.ps1 e testes-fila.ps1 passaram. Nenhuma chamada ao ERP. Mantida a simulação interna.
+
+29/12/2026. Corrigida a entrada na etapa Margem. A simulação deixava nSeqIpd na última sequência processada e buscarItem só lê sequências maiores. Agora cada orçamento começa a leitura em zero. Também zerado nFreReal para não reutilizar o frete de outro orçamento do lote. testes.ps1 e testes-fila.ps1 passaram localmente. Não executam a regra LSP no Senior. Homologar com um produto e com vários em ordem de código diferente da sequência, conferindo a margem de cada item.
+
 26/12/2026. oriInt por orçamento, com padrão INT e bloqueio de SGI e VENDA_RAPIDA. Consulta e índice por empresa, filial, origem e ID externo. testes.ps1 e testes-fila.ps1 passaram com IDs iguais em INT, MAGENTO e WEBCONTA. Pendentes cadastro de oriInt Alfa 20 na entrada, instalação do novo índice e homologação no Senior.
 
 Unidade de venda. O INSERT de USU_T119OCI agora grava USU_UNIMED e USU_UNIVEN com a unidade de E075PRO validada por conferirPreco, como nas inclusões normal e rápida. Se o simulador não devolver uniVen, a porta conserva o valor enviado para a sequência. O XML não exige um campo novo. testes.ps1 e testes-fila.ps1 passaram, incluindo o INSERT com unidade CX em SQLite. Falta repetir no Senior com a entrada original.

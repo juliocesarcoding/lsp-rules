@@ -999,6 +999,10 @@ Definir Data dDatGer;
 
 Definir interno.com.senior.cwb.utils.sugereTransacao wsSug;
 Definir Alfa aIdEntrada;
+Definir Alfa aPedInt;
+Definir Alfa aDigId;
+Definir Numero nPosId;
+Definir Numero nDigId;
 Definir Alfa aObsEntrada;
 Definir Alfa aDerEntrada;
 Definir Alfa aStrEntrada;
@@ -1104,6 +1108,35 @@ Se (curAnterior.Achou)
   VaPara EncerrarLinha;
 }
 curAnterior.FecharCursor();
+/* 3532 - 29/12/2026. Preservar a chave textual da fila em todas as origens. */
+nIdMag = 0;
+aPedInt = " ";
+Se (aOrigem = "MAGENTO")
+{
+  nPosId = 1;
+  Enquanto (nPosId <= nLen)
+  {
+    aDigId = aIdEntrada;
+    CopiarAlfa(aDigId, nPosId, 1);
+    PosicaoAlfa(aDigId, "0123456789", nDigId);
+    Se ((nDigId <= 0) ou (nIdMag > 999999999))
+    {
+      aMsg = "MAGENTO exige idExterno numerico de ate 10 digitos significativos.";
+      VaPara EncerrarLinha;
+    }
+    nIdMag = nIdMag * 10 + (nDigId - 1);
+    nPosId++;
+  }
+  Se (nIdMag = 0)
+  {
+    aMsg = "MAGENTO exige idExterno maior que zero.";
+    VaPara EncerrarLinha;
+  }
+}
+Senao
+{
+  aPedInt = aIdEntrada;
+}
 nTotalItens = GravarOrcamento.orcamento.produto.QtdLinhas;
 nRepEntrada = GravarOrcamento.orcamento.codRep;
 nCodTra = GravarOrcamento.orcamento.codTra;
@@ -1195,11 +1228,11 @@ ExecSQLEx("INSERT INTO USU_T119OCT \
  USU_DATEMI,USU_HOREMI,USU_DATGER,USU_HORGER,USU_USUGER,USU_TIPPED,USU_PRCPED,USU_CATCLI, \
  USU_PGTANT,USU_TEMPAR,USU_ACEPAR,USU_TIPFAT,USU_CLICON,USU_TIPLIG,USU_RESEST,USU_ALTCFR, \
  USU_TNSPRO,USU_CODTRA,USU_SOMFRE,USU_CIFFOB,USU_VLRFRE,USU_VLRFRD,USU_SITORC,USU_ORCBLO, \
- USU_SEQENT,USU_OBSORC,USU_PEDCLI,USU_NUMPED) VALUES \
+ USU_SEQENT,USU_OBSORC,USU_PEDCLI,USU_NUMPED,USU_IDMAGENTO,USU_PEDINT) VALUES \
  (:nCodEmp,:nCodFil,:nNumOrc,:nCodCli,:aCodCpg,:nCodFpg,:nRepEntrada,:aCodMoe, \
  :dDatGer,:nHorGer,:dDatGer,:nHorGer,:nUsuGer,1,1,0,'N','N','S',:aTipFatItem,:nContrato,'A', \
  :aReserva,'N',:aTnsPro,:nCodTra,:aSomFre,:aCifEntrada,:nCobrado,:nFrete,'1','N', \
- :nSeqEnt,:aObsEntrada,:aPedCli,0)", nErro, aErro);
+ :nSeqEnt,:aObsEntrada,:aPedCli,0,:nIdMag,:aPedInt)", nErro, aErro);
 Se (nErro <> 0)
 {
   aMsg = aErro;
@@ -2583,7 +2616,8 @@ Enquanto ((nIndice < nQtd) e (nErro = 0))
     Se (wsSim.retornoPedido.retornoItemProduto.seqIpd = nSeqIpd)
     {
       nAchou++;
-      Se ((wsSim.retornoPedido.retornoItemProduto.codEmp <> nCodEmp) ou (wsSim.retornoPedido.retornoItemProduto.codFil <> nCodFil) ou (wsSim.retornoPedido.retornoItemProduto.codPro <> itensOriginais[nPosItemSim].aItemCodPro))
+      Se ((wsSim.retornoPedido.retornoItemProduto.codEmp <> nCodEmp) ou (wsSim.retornoPedido.retornoItemProduto.codFil <> nCodFil)
+       ou (wsSim.retornoPedido.retornoItemProduto.codPro <> itensOriginais[nPosItemSim].aItemCodPro))
       {
         nErro = 1;
         aErro = "Chave ou produto divergente no retorno da simulação.";
@@ -3528,6 +3562,10 @@ Se (nErro <> 0)
 }
 
 aEtapa = "Margem";
+/* A simulacao usa nSeqIpd. A margem deve reler desde o primeiro item
+   de cada orcamento, mesmo quando o lote anterior tinha mais produtos. */
+nSeqIpd = 0;
+nFreReal = 0;
 nMarAbs = 0;
 nStatus = 1;
 aTipMem = "Orcamento";
@@ -4642,7 +4680,8 @@ Funcao calcularItens();
     }
     Se (nStatus = 1)
     {
-      ExecSQLEx("UPDATE USU_T119OCI SET USU_VLRMAR = :nVlrMar, USU_PERMAR = :nPerMar, USU_PRECUS = :nPreCus, USU_TAXFIN = :nTaxFin WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc AND USU_SEQIPD = :nSeqIpd", nErro, aErro);
+      ExecSQLEx("UPDATE USU_T119OCI SET USU_VLRMAR = :nVlrMar, USU_PERMAR = :nPerMar, USU_PRECUS = :nPreCus, \
+       USU_TAXFIN = :nTaxFin WHERE USU_CODEMP = :nCodEmp AND USU_CODFIL = :nCodFil AND USU_NUMORC = :nNumOrc AND USU_SEQIPD = :nSeqIpd", nErro, aErro);
       conferirSql();
       /* Equivale ao SUM(CAST(percentual * peso AS NUMERIC(...,2))) do legado. */
       nPesoMar = nPerMar * (nVlrLiq / nLiqCab);
@@ -4817,7 +4856,8 @@ Funcao gravarMemoria();
   Se (nStatus = 1)
   {
     nSeqMem++;
-    ExecSQLEx("INSERT INTO USU_TMEMCAL (USU_TIPMEM, USU_CODEMP, USU_CODFIL, USU_CHVORI, USU_SEQMEM, USU_NOMFAT, USU_BASCAL, USU_ALQFAT, USU_VLRFAT) VALUES (:aTipMem, :nCodEmp, :nCodFil, :aChvOri, :nSeqMem, :aNomFat, :nBasCal, :nAlqFat, :nVlrFat)", nErro, aErro);
+    ExecSQLEx("INSERT INTO USU_TMEMCAL (USU_TIPMEM, USU_CODEMP, USU_CODFIL, USU_CHVORI, USU_SEQMEM, USU_NOMFAT, USU_BASCAL, \
+    USU_ALQFAT, USU_VLRFAT) VALUES (:aTipMem, :nCodEmp, :nCodFil, :aChvOri, :nSeqMem, :aNomFat, :nBasCal, :nAlqFat, :nVlrFat)", nErro, aErro);
     conferirSql();
   }
 }

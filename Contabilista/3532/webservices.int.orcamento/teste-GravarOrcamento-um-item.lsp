@@ -39,7 +39,7 @@ nTransportadoraTeste = 0;
 aProdutoTeste = "";
 aDerivacaoTeste = " ";
 nQuantidadeTeste = 1;
-aIdTeste = "HML-ORC-0001";
+aIdTeste = "3532261229";
 
 LimpaEspacos(aProdutoTeste);
 LimpaEspacos(aIdTeste);
