@@ -43,3 +43,7 @@ O cursor exige simultaneamente `USU_SITPRE = 'PR'`, `USU_SITPRT = 'PR'` e `USU_S
 | Demais valores | `SimularFrete()`                  | `/api/prenota/selecao/simulacao`      |
 
 Após uma simulação bem-sucedida (`aSimulacaoOk = "S"`), a rotina chama `AlteraTransportadoraNoPedido()`.
+
+# Documentação Lincros
+
+https://integracao-api.lincros.com/swagger-tms/#/Pr%C3%A9-nota/post_v2_prenota_selecao_transportadora

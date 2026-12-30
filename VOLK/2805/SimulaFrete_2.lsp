@@ -13,6 +13,8 @@ Definir Funcao ExecutaRequisicao();
 Definir Funcao ConsultaPrenotaStatus();
 Definir Funcao AtualizaBancoSimulacao();                                               
 Definir Funcao SimularFrete();
+Definir Funcao MontarEnderecoTrecho();
+Definir Funcao IncluirCampoEndereco();
 Definir Funcao SimularFreteComTransportadora();            
 Definir Funcao AtualizaBancoStatus();
 Definir Funcao AlteraTransportadoraNoPedido();
@@ -51,6 +53,16 @@ Definir Alfa aCepColeta;
 Definir Alfa aCepEntrega;
 Definir Alfa  aCnpjTransportadora;
 Definir Alfa aDadosPrenota;
+Definir Alfa aGrupoEndereco;
+Definir Alfa aCampoEndereco;
+Definir Alfa aValorEndereco;
+Definir Alfa aJsonEndereco;
+Definir Alfa aJsonColeta;
+Definir Alfa aJsonEntrega;
+Definir Alfa aBarraJson;
+Definir Alfa aAspasJson;
+Definir Alfa aControleJson;
+Definir Alfa aEscapeJson;
 Definir Alfa aSimulacaoOk;
 Definir Alfa aValorObtido;
 Definir Alfa aCnpjObtido;
@@ -88,7 +100,7 @@ Enquanto (C_E070FIL.Achou)
   INNER JOIN E120PED PED ON PED.CODEMP = T.USU_CODEMP AND PED.CODFIL = T.USU_CODFIL AND  \
   PED.NUMPED = T.USU_NUMPED AND T.USU_NUMPED = 124506 \
   where 1=1  AND T.USU_SITPRE = 'PR' AND T.USU_SITPRT= 'PR'                 \
-  AND T.USU_SITSIM IN ('NP') ";
+  AND T.USU_SITSIM IN ('NP', 'ER') ";
   
   Se(nCodFil > 0)
   {
@@ -111,7 +123,7 @@ Enquanto (C_E070FIL.Achou)
     SQL_RetornarAlfa(C_TTMSSIM, "SOMFRE", aSomFre);
     SQL_RetornarAlfa(C_TTMSSIM, "USU_OBSPRE", aDadosPrenota);
     Se(aDadosPrenota <> "")
-      CopiarALfa(aDadosPrenota,16,999);
+      DeletarAlfa(aDadosPrenota, 1, 15);
 
         
     aObsSim = "";
@@ -185,7 +197,7 @@ Funcao SimularFrete();
 {
   /*Colocar isso numa tabela de configuração e criar uma tela para gravar a url base.*/
   aBearer = "Bearer woqwWGXeTuygPBh2YDIW6hWcQpeWvFUQEDC8wiaKFf";
-  aUrl = "https://deployment-tms.lincros.com/api/prenota/selecao/simulacao";    
+  aUrl = "https://deployment-tms.lincros.com/api/v2/prenota/selecao/simulacao";    
 
   aJson = "{\"cnpjEmissorPreNotaFiscal\":\"" + aNumCgc +
         "\",\"numeroPreNotaFiscal\":" + aNumPed +
@@ -246,16 +258,67 @@ Funcao SimularFrete();
     AtualizaBancoStatus();
   }
 }
+Funcao IncluirCampoEndereco();
+{
+  aValorEndereco = "";
+  ValorElementoJson(aDadosPrenota, aGrupoEndereco, aCampoEndereco, aValorEndereco);
+  Se(aValorEndereco <> "")
+  {
+    aEscapeJson = aBarraJson + aBarraJson;
+    SubstAlfa(aBarraJson, aEscapeJson, aValorEndereco);
+    aEscapeJson = aBarraJson + aAspasJson;
+    SubstAlfa(aAspasJson, aEscapeJson, aValorEndereco);
+    CaracterParaAlfa(13, aControleJson);
+    SubstAlfa(aControleJson, " ", aValorEndereco);
+    CaracterParaAlfa(10, aControleJson);
+    SubstAlfa(aControleJson, " ", aValorEndereco);
+    CaracterParaAlfa(9, aControleJson);
+    SubstAlfa(aControleJson, " ", aValorEndereco);
+    aJsonEndereco = aJsonEndereco + ",\"" + aCampoEndereco + "\":\"" + aValorEndereco + "\"";
+  }
+}
+
+Funcao MontarEnderecoTrecho();
+{
+  aCampoEndereco = "logradouro";
+  IncluirCampoEndereco();
+  aCampoEndereco = "numero";
+  IncluirCampoEndereco();
+  aCampoEndereco = "bairro";
+  IncluirCampoEndereco();
+  /* A rota de simulacao espera cidade numerica e a pre-nota fornece o nome. */
+  aCampoEndereco = "complemento";
+  IncluirCampoEndereco();
+  aCampoEndereco = "uf";
+  IncluirCampoEndereco();
+  aJsonEndereco = aJsonEndereco + "}";
+}
+
 Funcao SimularFreteComTransportadora();
 {
   aCepColeta = "";
   aCepEntrega = "";
   aCnpjTransportadora = "";
-  ValorElementoJson(aDadosPrenota, "emitente", "cep", aCepColeta);
-  ValorElementoJson(aDadosPrenota, "destinatario", "cep", aCepEntrega);
-  ValorElementoJson(aDadosPrenota, "transportadora", "cnpj", aCnpjTransportadora);
+  Se(aDadosPrenota <> "")
+  {
+    ValorElementoJson(aDadosPrenota, "enderecoRetirada", "cep", aCepColeta);
+    ValorElementoJson(aDadosPrenota, "enderecoEntrega", "cep", aCepEntrega);
+    ValorElementoJson(aDadosPrenota, "transportadora", "cnpj", aCnpjTransportadora);
+  }
   Se((aCepColeta <> "") E (aCepEntrega <> "") E (aCnpjTransportadora <> ""))
   {
+    CaracterParaAlfa(92, aBarraJson);
+    CaracterParaAlfa(34, aAspasJson);
+    aGrupoEndereco = "enderecoRetirada";
+    aJsonEndereco = "{\"cep\":\"" + aCepColeta + "\"";
+    MontarEnderecoTrecho();
+    aJsonColeta = aJsonEndereco;
+
+    aGrupoEndereco = "enderecoEntrega";
+    aJsonEndereco = "{\"cep\":\"" + aCepEntrega + "\"";
+    MontarEnderecoTrecho();
+    aJsonEntrega = aJsonEndereco;
+
     /*Colocar isso numa tabela de configuração e criar uma tela para gravar a url base.*/
     aBearer = "Bearer woqwWGXeTuygPBh2YDIW6hWcQpeWvFUQEDC8wiaKFf";
     aUrl = "https://deployment-tms.lincros.com/api/prenota/selecao/transportadora";   
@@ -264,6 +327,8 @@ Funcao SimularFreteComTransportadora();
           "\",\"numeroPreNotaFiscal\":" + aNumPed +
           ",\"seriePreNotaFiscal\":\"" + aCodFil +
           "\",\"trechos\":[{" +
+          "\"enderecoColeta\":" + aJsonColeta + "," +
+          "\"enderecoEntrega\":" + aJsonEntrega + "," +
           "\"transportadora\":{\"cnpj\":\"" + aCnpjTransportadora + "\"}" +
           "}]}";                                                    
     
